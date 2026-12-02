@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust clippy & unit/sandbox tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Install runtime test dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y tmux bubblewrap openssl
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Check bwrap unprivileged userns availability
+        run: |
+          if bwrap --ro-bind / / /bin/sh -c true; then
+            echo "bwrap userns: available (all sandbox execution tests will run)"
+          else
+            echo "bwrap userns: restricted on this runner (sandbox execution tests will skip)"
+          fi
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Build perch binary
+        run: cargo build -p perch-cli
+      - name: Test workspace crates
+        run: cargo test --workspace --exclude perch-cli
+      - name: Test perch-cli unit & sandbox suites
+        env:
+          PERCH_TEST_BIN: ${{ github.workspace }}/target/debug/perch
+        run: |
+          cargo test -p perch-cli --bins
+          cargo test -p perch-cli --test cache_warming
+          cargo test -p perch-cli --test identity_sandbox
+      - name: Test WASM crate host logic
+        run: |
+          cargo test --manifest-path crates/perch-ui/Cargo.toml --lib
+          cargo test --manifest-path crates/perch-viewer/Cargo.toml --lib
+
+  wasm:
+    name: WASM frontend build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Install wasm-bindgen-cli and binaryen
+        run: |
+          sudo apt-get update && sudo apt-get install -y binaryen
+          WBG_VER=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/"/, "", $3); print $3; exit}' crates/perch-ui/Cargo.lock)
+          cargo install --locked wasm-bindgen-cli --version "$WBG_VER"
+      - name: Build web bundles
+        run: ./scripts/build-web.sh target/web-dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: target/web-dist
+          retention-days: 1
+
+  cli-e2e:
+    name: CLI non-systemd E2E suites (with web bundle)
+    needs: [rust, wasm]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: target/web-dist
+      - name: Install runtime test dependencies
+        run: sudo apt-get update && sudo apt-get install -y tmux bubblewrap openssl
+      - name: Build perch binary
+        run: cargo build -p perch-cli
+      - name: Run non-systemd, no-pi perch-cli E2E suites
+        env:
+          PERCH_TEST_BIN: ${{ github.workspace }}/target/debug/perch
+        run: |
+          for t in e2e_recovery e2e_reviews e2e_spend_web e2e_stall e2e_stt e2e_tidy e2e_usage_web e2e_web_smoke web_bind worker_models; do
+            echo "=== cargo test -p perch-cli --test $t ==="
+            cargo test -p perch-cli --test "$t"
+          done
+
+  python:
+    name: Python STT & approval scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install test deps
+        run: pip install numpy cryptography
+      - name: Syntax check scripts
+        run: python3 -m py_compile examples/approval-client.py android/test-approval.py android/test-refusals.py
+      - name: STT chunking & cache tests
+        run: python3 -m unittest discover -s stt-worker/tests -v

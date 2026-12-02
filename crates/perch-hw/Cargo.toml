@@ -1,0 +1,11 @@
+[package]
+name = "perch-hw"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+perch-types.workspace = true
+libc.workspace = true
+serde.workspace = true
+serde_json.workspace = true

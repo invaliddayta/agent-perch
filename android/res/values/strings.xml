@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Overridden at build time with PERCH_URL (build.sh). -->
+    <string name="default_server"></string>
+    <string name="settings">Settings</string>
+    <string name="approvals">Approvals</string>
+</resources>

@@ -1,0 +1,5 @@
+# Ports keep the TS function shapes (one argument per TS parameter) and message enums carry
+# whole host messages; these thresholds stop clippy from forcing churn on that.
+too-many-arguments-threshold = 12
+type-complexity-threshold = 400
+enum-variant-size-threshold = 512

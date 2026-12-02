@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the launcher icon: perch settings. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="approvals" android:enabled="true"
+        android:icon="@drawable/ic_launcher" android:shortcutShortLabel="@string/approvals">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="org.agentperch.app"
+            android:targetClass="org.agentperch.app.ApprovalsActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="settings" android:enabled="true"
+        android:icon="@drawable/ic_launcher" android:shortcutShortLabel="@string/settings">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="org.agentperch.app"
+            android:targetClass="org.agentperch.app.SettingsActivity" />
+    </shortcut>
+</shortcuts>

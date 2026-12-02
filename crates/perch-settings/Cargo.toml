@@ -1,0 +1,27 @@
+[package]
+name = "perch-settings"
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+
+# The Settings view as its own wasm, loaded on the first visit to Settings (`window.perchSettings`,
+# scripts/build-web.sh), so it is not part of the dashboard's first load. Its own workspace (like
+# perch-ui, perch-term and perch-viewer, which the root excludes); built only for wasm32.
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+perch-ui = { path = "../perch-ui", default-features = false }
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = [
+    "Window", "Navigator", "Element", "HtmlElement", "Request", "RequestInit", "RequestCache",
+    "Response",
+] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1

@@ -1,0 +1,19 @@
+[package]
+name = "perch-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "perch"
+path = "src/main.rs"
+
+[dependencies]
+perch-types.workspace = true
+perch-core.workspace = true
+perch-hw.workspace = true
+perch-stt.workspace = true
+perch-bridge.workspace = true
+perch-web.workspace = true
+serde_json.workspace = true
+tokio.workspace = true

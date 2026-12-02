@@ -1,0 +1,34 @@
+[package]
+name = "perch-viewer"
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+perch-glb = { path = "../perch-glb" }
+serde_json = "1"
+glam = "0.29"
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = [
+    "Window", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "HtmlInputElement",
+    "HtmlButtonElement", "Node", "DomTokenList", "CssStyleDeclaration",
+    "Event", "EventTarget", "MouseEvent", "PointerEvent", "WheelEvent", "KeyboardEvent",
+    "ResizeObserver", "ResizeObserverEntry", "DomRectReadOnly",
+    "IntersectionObserver", "IntersectionObserverEntry",
+    "Request", "RequestInit", "RequestCredentials", "RequestCache", "RequestRedirect",
+    "Response", "Headers", "ReadableStream", "ReadableStreamDefaultReader",
+    "AbortController", "AbortSignal",
+    "WebGl2RenderingContext", "WebGlBuffer", "WebGlProgram", "WebGlShader",
+    "WebGlUniformLocation", "WebGlVertexArrayObject", "WebglLoseContext", "WebGlContextEvent",
+    "console", "Performance",
+] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1

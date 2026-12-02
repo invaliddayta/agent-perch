@@ -1,0 +1,52 @@
+[package]
+name = "perch-ui"
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# `app`: the dashboard's wasm start function. The lazily loaded views (crates/perch-settings)
+# use this crate without it.
+[features]
+default = ["app"]
+app = []
+
+[dependencies]
+perch-types = { path = "../perch-types" }
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = [
+    "Window", "Document", "Element", "HtmlElement", "HtmlInputElement", "HtmlTextAreaElement",
+    "HtmlSelectElement", "HtmlButtonElement", "HtmlCanvasElement", "HtmlImageElement",
+    "HtmlVideoElement", "HtmlAudioElement", "HtmlDetailsElement", "HtmlAnchorElement",
+    "HtmlFormElement", "HtmlPreElement", "Node", "NodeList", "DomTokenList", "CssStyleDeclaration",
+    "Event", "EventTarget", "CustomEvent", "MouseEvent", "PointerEvent", "TouchEvent", "TouchList", "Touch",
+    "KeyboardEvent", "WheelEvent", "DragEvent", "DataTransfer", "ClipboardEvent", "Clipboard",
+    "CompositionEvent", "InputEvent", "FocusEvent", "MessageEvent", "CloseEvent", "ErrorEvent",
+    "ProgressEvent", "HashChangeEvent", "Navigator", "Location", "History", "Storage",
+    "VisualViewport", "MediaQueryList", "ResizeObserver", "ResizeObserverEntry", "DomRect",
+    "DomRectReadOnly", "IntersectionObserver", "IntersectionObserverEntry",
+    "EventSource", "WebSocket", "BinaryType", "Request", "RequestInit", "RequestCredentials",
+    "RequestCache", "RequestRedirect", "Response", "Headers", "XmlHttpRequest", "XmlHttpRequestUpload",
+    "File", "FilePropertyBag", "FileList", "Blob", "BlobPropertyBag", "Url", "CanvasRenderingContext2d",
+    "ImageBitmap", "ImageBitmapRenderingContext", "MediaDevices", "MediaStream",
+    "MediaStreamConstraints", "MediaStreamTrack", "MediaStreamTrackState",
+    "AudioContext", "AudioContextOptions", "AudioWorklet", "AudioWorkletNode",
+    "AudioWorkletNodeOptions", "AudioDestinationNode", "MediaStreamAudioSourceNode",
+    "MessagePort", "FontFaceSet", "ServiceWorkerContainer", "ServiceWorkerRegistration", "console", "Performance",
+    "TextMetrics", "DataTransferItem", "DataTransferItemList", "DomStringList", "FileReader",
+    "AudioNode", "AudioParam", "BaseAudioContext", "WorkletOptions",
+    "AddEventListenerOptions", "EventListenerOptions", "ScrollBehavior", "ScrollToOptions", "SvgElement",
+    "HtmlCollection", "DomStringMap", "WheelEventInit", "HtmlOptionElement", "HtmlLabelElement",
+    "ImageEncodeOptions", "HtmlHeadElement", "Text", "CharacterData", "MediaQueryListEvent",
+    "HtmlDocument", "Comment", "AudioContextState",
+] }
+base64 = { version = "0.22", default-features = false, features = ["alloc"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
