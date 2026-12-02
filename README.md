@@ -47,7 +47,7 @@ nix build .#default
 # Or omit --host to bind your Tailscale IP (see Tailscale note below):
 # ./result/bin/perch install
 ```
-Keep `./result` (or register a Nix GC root) so `nix-collect-garbage` does not remove the `/nix/store` paths referenced by the generated systemd units. `.#default` is a lean host-only bundle (`bin/perch`, `web-dist`, `pi-ext`, `scripts/node.sh`); use `nix build .#with-nodes` if you also want static cross-architecture remote-node binaries (`x86_64`/`aarch64` musl) and the Nix-packaged GPU STT worker (first cold build compiles cross-toolchains). Use `nix develop` for an interactive development shell.
+Keep `./result` (or register a Nix GC root) so `nix-collect-garbage` does not remove the `/nix/store` paths referenced by the generated systemd units. `.#default` is a lean host-only bundle (`bin/perch`, `web-dist`, `pi-ext`, `scripts/node.sh`); use `nix build .#with-nodes` if you use remote nodes (`x86_64`/`aarch64` static musl binaries) or want the Nix-packaged GPU STT worker (first cold build compiles cross-toolchains). Use `nix develop` for an interactive development shell.
 
 ### Option B: Build & install with Cargo
 ```bash
@@ -95,7 +95,7 @@ PERCH_TLS=off \
 
 You can run workers on secondary Linux machines while managing them from the main hub dashboard:
 
-1. **Prerequisites:** Both the hub and the remote node must be connected to the same **Tailscale** tailnet, with HTTPS enabled on the hub (`/node.sh` is served over HTTPS only). Same-architecture nodes reuse the host `bin/perch` from `.#default`; for cross-architecture nodes (e.g. `aarch64` Linux), build the hub with `nix build .#with-nodes` so static `bin/perch-<arch>` binaries are packaged alongside `bin/perch`.
+1. **Prerequisites:** Both the hub and the remote node must be connected to the same **Tailscale** tailnet, with HTTPS enabled on the hub (`/node.sh` is served over HTTPS only). Remote nodes need a statically linked `perch`. With a Nix-built hub, build `nix build .#with-nodes` for any node, whatever its architecture: the lean `.#default` binary is linked against the Nix store and does not start on a machine without the same store paths. A Cargo-built hub can serve same-architecture nodes that have a compatible glibc.
 2. **Bootstrap a node:** Run the hub's bootstrap script on the secondary machine (replace the URL with your hub's HTTPS URL):
    ```bash
    curl -fsSL https://your-hub.example.ts.net/node.sh | bash
