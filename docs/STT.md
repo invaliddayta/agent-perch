@@ -26,24 +26,51 @@ By default, `perch-web` launches `<perch> stt-worker`, which execs a sibling `pe
 
 ## Included Reference Worker (`stt-worker/`)
 
-`stt-worker/` is a reference GPU worker built on [tinygrad](https://github.com/tinygrad/tinygrad) running NVIDIA Parakeet TDT 0.6B v3 (multilingual, FP16) with:
+`stt-worker/` is a reference GPU worker built on [tinygrad](https://github.com/tinygrad/tinygrad) for an FP16 safetensors conversion of NVIDIA Parakeet TDT 0.6B v3 (default bundle name `fluid-speech-pro-fp16` / Fluid Speech Pro 1.0) with:
 - Automatic energy-valley chunking (`<= 58 s` per chunk) for arbitrary-length recordings.
 - 128-entry BLAKE2b LRU chunk cache so long streaming takes only transcribe the newest tail chunk.
 - Configurable GPU backend via tinygrad's standard `DEV` variable (`CL`, `CUDA`, `NV`, `AMD`, `HIP`, `METAL`). CPU fallback is refused by default unless `PERCH_STT_ALLOW_CPU=1` is explicitly set.
 
 ### Setup
 
-1. Verify model weights and warm the GPU kernel cache:
+The reference worker expects a local model directory containing:
+- `encoder_fp16.safetensors`
+- `decoder_joint_fp32.safetensors`
+- `vocab.txt`
+- (optional) `SHA256SUMS`
+
+> **Note:** `scripts/prepare-stt.sh` verifies local weight files and warms the tinygrad GPU kernel cache; it does **not** download or convert model weights. If you prefer an off-the-shelf recognizer, wrap any local STT CLI with `PERCH_STT_CMD` using the 3-message protocol above.
+
+1. Place your converted Parakeet TDT 0.6B v3 FP16 bundle in `$HOME/.perch/models/fluid-speech-pro-fp16` (or another directory passed to `--stt-model` / `PERCH_STT_MODEL`), then verify weights and warm the GPU kernel cache:
    ```bash
    ./scripts/prepare-stt.sh "$HOME/.perch/models/fluid-speech-pro-fp16"
    ```
 2. Configure environment variables for `perch-web` as needed:
    - `PERCH_STT_MODEL`: path to model directory (default `$PERCH_HOME/models/fluid-speech-pro-fp16`).
    - `PERCH_STT_CMD`: override worker launch command (e.g. a Python virtualenv running `stt-worker/worker.py` or an alternative STT binary).
+   - `PERCH_STT_WORKER`: override the executable launched by `perch stt-worker`.
    - `DEV`: tinygrad backend (`CL`, `CUDA`, `AMD`, `METAL`, etc.).
    - `PERCH_STT_DEVICE_FILTER`: optional substring filter to pick a specific GPU on multi-GPU hosts.
    - `PERCH_STT_ALLOW_CPU=1`: opt in to slow CPU inference when no GPU is present.
-   - `PERCH_STT_CORPUS=0`: disable saving local dictation clips for personal accuracy evaluation.
+   - `PERCH_STT_CORPUS_DIR`: override directory used when local dictation corpus saving is opted in.
+
+## Optional Local Dictation Corpus (Off by Default)
+
+By default, Perch **does not save dictation audio or transcripts to disk**.
+
+If you want to collect a private local corpus for personal accuracy evaluation or fine-tuning, opt in by editing `~/.perch/settings.json` directly:
+
+```json
+{
+  "stt": {
+    "keepAudio": true
+  }
+}
+```
+
+- The setting is checked live without restarting `perch-web` (and cannot be enabled from the web Settings UI; malformed JSON fails closed).
+- When enabled, private WAV files (`0600`) and `index.jsonl` (`0600`) are written inside a `0700` directory at `~/data/voice/perch-dictation` (for the default `~/.perch`), `$PERCH_HOME/perch-dictation` (for a custom `PERCH_HOME`), or `$PERCH_STT_CORPUS_DIR` if set.
+- **No automatic retention limit** is applied while enabled. Inspect, export, or prune takes with `perch corpus list|play|export|manifest`, or set `keepAudio` back to `false` and delete the directory.
 
 ## Custom Vocabulary / Jargon Rules
 

@@ -16,7 +16,7 @@ Agent Perch is a Rust workspace that compiles into a single CLI/daemon binary (`
 | `perch-spend` | Incremental JSONL parser over pi session transcripts for per-worker and daily token/USD spend + sparklines. |
 | `perch-usage` | Provider quota/rate-limit probes (Claude, ChatGPT, Mistral Vibe) with cache and local-time reset formatting. |
 | `perch-hw` | Linux `/proc` + `nvidia-smi` hardware telemetry (CPU, RAM, swap, GPU utilization, VRAM) and rolling JSONL telemetry history. |
-| `perch-stt` | Optional speech-to-text broker managing an external STT worker subprocess, jargon post-processing, and optional local dictation corpus storage. |
+| `perch-stt` | Optional speech-to-text broker managing an external STT worker subprocess, jargon post-processing, and opt-in local dictation corpus storage. |
 | `perch-glb` | Pure-Rust glTF 2.0 / GLB validator and metadata inspector for 3D media reviews. |
 | `perch-cli` | Single `perch` binary unifying user commands, `perch web`, `perch ext-bridge`, `perch stt-worker`, remote node subcommands, and sandbox wrappers. |
 | `perch-android` | Rust JNI engine (`libperch_android.so`) powering the Android companion app: rustls HTTP/SSE client, trust/blob/request verification, ECDH/HKDF/AES-GCM sealing, notification specs, self-updater, and Android share-target staging. |
@@ -34,13 +34,13 @@ Excluded from the default host workspace and compiled to `wasm32-unknown-unknown
 
 ## Data Layout (`~/.perch`)
 
-All state is stored as plain JSON, JSONL, and Markdown files under `PERCH_HOME` (default `~/.perch`):
+Primary state is stored as plain JSON, JSONL, and Markdown files under `PERCH_HOME` (default `~/.perch`):
 
 ```text
 ~/.perch/
-├── settings.json           # user name, models, thinking levels, start dir, memory limit
+├── settings.json           # user name, models, thinking levels, stt/telemetry options
 ├── guidance.md             # boss instructions for when to ask the user
-├── sandboxes.json          # optional declarative bwrap sandbox profiles
+├── sandboxes.json          # optional declarative bwrap sandbox profiles & workspaceRoots
 ├── chat.jsonl              # boss <-> user conversation log
 ├── install.json            # remembered install flags (host, port, publicUrl)
 ├── agents/<name>/
@@ -52,18 +52,23 @@ All state is stored as plain JSON, JSONL, and Markdown files under `PERCH_HOME` 
 │   └── run.sh              # generated systemd-scope launcher
 ├── questions/<id>.json     # open/answered questions pinned in UI
 ├── reviews/<id>/           # visual/media review bundles (images, video, audio, GLB)
-├── schedules/<id>.json     # one-off and recurring systemd timers
+├── schedule.json           # one-off and recurring systemd timers
 ├── approvals/<id>.json     # end-to-end encrypted approval requests & answers
 ├── vault/                  # phone.json, trust.json, blobs.json
-├── nodes/<name>/           # remote node configuration & SSH keys
+├── nodes.json              # registered remote nodes
+├── node/                   # remote node SSH keypair
 └── tls/                    # auto-renewed Tailscale HTTPS certificate
 ```
 
-When `PERCH_HOME` is the default `~/.perch`, rolling host telemetry and optional local dictation clips default to `~/data/perch/telemetry/` and `~/data/voice/perch-dictation/` (overrideable via `PERCH_TELEMETRY_DIR` and `PERCH_STT_CORPUS_DIR`; under any custom `PERCH_HOME`, they stay inside `PERCH_HOME`).
+Additional default paths when `PERCH_HOME` is the default `~/.perch`:
+- **Host telemetry history:** `~/data/perch/telemetry/` (override with `PERCH_TELEMETRY_DIR`, or disable via `{"telemetry":{"keep":false}}` in `settings.json`; under any custom `PERCH_HOME`, stays inside `$PERCH_HOME/telemetry`).
+- **Opt-in dictation corpus (off by default):** `~/data/voice/perch-dictation/` when `{"stt":{"keepAudio":true}}` is set in `settings.json` (override with `PERCH_STT_CORPUS_DIR`; under a custom `PERCH_HOME`, stays inside `$PERCH_HOME/perch-dictation`).
+- **Task workspaces:** `~/workflows/<hostname>/<agent>` (used as per-worker task folders when spawning workers).
+- **Remote node runtime symlink:** `~/.local/state/perch-rust/current` on deployed remote nodes.
 
 ## Runtime Architecture
 
 1. **Extension bridge:** `pi-ext/perch.ts` spawns `perch ext-bridge` over stdio. All state transitions, prompt formatting, tool schemas, and inbox polling happen in Rust (`perch-bridge`), keeping the pi extension thin and dependency-free.
 2. **Process isolation:** Each agent runs inside its own tmux session and transient `systemd-run --user --scope` with `OOMPolicy=continue`. Restarting `perch-web` or `perch-boss` never kills running workers; an OOM in a worker subprocess kills only that subprocess.
 3. **Dashboard streaming:** `perch-web` polls file mtimes and pushes compact SSE snapshots and JSON deltas over `/api/events`. Browser terminals connect to `/api/term` and attach to grouped tmux viewer sessions so mobile and desktop viewports never resize each other.
-4. **Remote nodes:** The boss can spawn workers on secondary Linux machines registered via `perch node add` or `/node.sh`. The hub communicates over a dedicated Ed25519 SSH key and restricted `perch remote <op>` commands.
+4. **Remote nodes:** The boss can spawn workers on secondary Linux machines registered via `perch node add` or `/node.sh`. Both hub and node must be on the same Tailscale tailnet (`/node.sh` is served over HTTPS only). The hub communicates over a dedicated Ed25519 SSH key and restricted `perch remote <op>` commands; for cross-architecture nodes (e.g. `aarch64` Linux), package `nix build .#default` so `bin/perch-<arch>` is available to deploy.

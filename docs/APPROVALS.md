@@ -2,7 +2,7 @@
 
 Perch includes an optional, zero-trust approval relay (`crates/perch-approvals`, `/api/vault/*`, `/api/approvals/*`, `/api/leases/*`) paired with the companion Android app (`crates/perch-android`).
 
-**Core invariant:** The Perch server is treated as an **untrusted relay**. It never receives plaintext secrets, cannot forge approval requests, cannot forge approvals, and cannot trick the phone into decrypting a secret for the wrong host or entry.
+**Core invariant (post-enrollment):** Once your phone has pinned your trust authority key, the Perch server is treated as an **untrusted relay**. It never receives plaintext secrets, cannot forge approval requests, cannot forge approvals, and cannot trick the phone into decrypting a secret for the wrong host or entry.
 
 ## Actors
 
@@ -29,7 +29,7 @@ When the Android app's Approvals screen opens, it posts its public keys to `POST
 ```
 The phone's short verification code (`XXXX-XXXX-XXXX`) is the first 6 bytes of `SHA-256(vault_der || answer_der)` formatted in uppercase hex.
 
-### 2. Enrollment (Trust Document)
+### 2. Enrollment (Trust Document — First-Use TOFU Caveat)
 Your trust authority verifies the phone code out-of-band, constructs a trust document `T`, signs the raw UTF-8 JSON bytes with its P-256 key, and posts `{ "t": b64(T), "sig": b64(ecdsa_der) }` to `POST /api/vault/trust`:
 ```json
 {
@@ -45,7 +45,8 @@ Your trust authority verifies the phone code out-of-band, constructs a trust doc
   "at": 1735689600000
 }
 ```
-The first valid trust document naming the phone's code **pins** the trust authority key on the phone (TOFU). Every subsequent trust document must verify under the pinned key.
+
+> **First-use (TOFU) caveat:** The phone automatically pins the first valid trust document naming its code with no interactive confirmation prompt. An active MITM or compromised relay *during initial enrollment* could present a different authority key. Always compare the pinned authority code shown in the Android app against your trust authority's public key before approving any request. Every subsequent trust document must verify under the pinned key, so the untrusted-relay guarantee holds strictly after enrollment.
 
 ### 3. Sealed Entry Blobs
 Your trust authority encrypts each exportable secret entry under a fresh random 256-bit AES-GCM key:
@@ -59,7 +60,7 @@ Blobs are uploaded via `POST /api/vault/blobs` as `{ "blobs": { "<entry>": { h, 
 ### 4. Request, Biometric Approval, and Encrypted Answer
 1. A host daemon generates an ephemeral P-256 keypair `eph_daemon`, builds request JSON `B` (`kind`: `"lease"`, `"desktop-unlock"`, or `"broker"`), signs `B` with its daemon P-256 key, and posts `{ "b": b64(B), "sig": b64(sig) }` to `POST /api/approvals`.
 2. The daemon long-polls `GET /api/approvals/<id>?wait=55`.
-3. The phone receives a push notification, fetches `B` and the sealed blob, and runs **17 client-side refusal checks** before showing `BiometricPrompt` (signature verification against `T.daemons[host]`, expiry, replay store, allowed `kind`, `lease_ms <= 12 h`, trust-authority signature on blob, matching phone code, matching entry path, blob expiry, `desktop-unlock` host/entry binding, broker challenge digest binding).
+3. The phone receives a push notification, fetches `B` and the sealed blob, and runs **17 client-side refusal checks** (exercised in `crates/perch-android/tests/refusals.rs`) before showing `BiometricPrompt` (signature verification against `T.daemons[host]`, expiry, replay store, allowed `kind`, `lease_ms <= 12 h`, trust-authority signature on blob, matching phone code, matching entry path, blob expiry, `desktop-unlock` host/entry binding, broker challenge digest binding).
 4. After fingerprint/biometric authentication unlocks the Keystore `vault` key:
    - Unwraps `wk` -> decrypts `ct` with `aad = SHA-256(H)`.
    - Generates ephemeral P-256 keypair `eph_phone`, computes `z = ECDH(eph_phone, eph_daemon)`, derives `aes_key = HKDF-SHA256(ikm=z, salt=None, info="perch-approval v1" || SHA-256(B))`.
