@@ -1,0 +1,40 @@
+{
+  "workspaceRoots": ["projects", "workflows", "work"],
+  "profiles": {
+    "none": {
+      "description": "Default sandboxed coding worker: code and build tools only, read-only home, writable only in the assigned workspace.",
+      "hideSshOnNodes": true
+    },
+    "deploy": {
+      "description": "Scoped release/deploy worker with explicit allowlisted CLI tools and read-only cloud config.",
+      "bins": ["perch", "gh", "kubectl", "helm", "terraform"],
+      "skills": ["worker-closeout", "repo-audit"],
+      "roBinds": [".config/gh", ".kube"],
+      "rwBinds": [".cache/helm"],
+      "hideSshOnNodes": true,
+      "env": {
+        "PERCH_SANDBOX_PROFILE": "deploy"
+      }
+    },
+    "research": {
+      "description": "Browser and document research worker with read-only research tools and no SSH access.",
+      "bins": ["perch", "agent-browser"],
+      "skills": ["agent-search", "agent-browser"],
+      "hideSsh": true,
+      "unsetEnv": ["AWS_SECRET_ACCESS_KEY", "GITHUB_TOKEN"]
+    },
+    "broker-demo": {
+      "description": "Example profile binding a host-side approval or credential broker socket from XDG_RUNTIME_DIR.",
+      "runtimeBinds": [
+        {
+          "from": "my-broker/worker.sock",
+          "to": "my-broker/worker.sock",
+          "ro": false
+        }
+      ],
+      "env": {
+        "MY_BROKER_SOCKET": "$XDG_RUNTIME_DIR/my-broker/worker.sock"
+      }
+    }
+  }
+}
