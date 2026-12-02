@@ -5,7 +5,7 @@
 //! least `stallAlertMinutes` (default 20; 0 disables), and it is not waiting on its own running
 //! `job` or async subagent (`background::all`), Perch alerts both:
 //! - the boss: `[perch] <worker> stalled: no session activity for N min; running tool: <name> <first 120 chars of args>`
-//! - the worker: an urgent `tell`-style steering note asking it to abort and use timeout/`job run`
+//! - the worker: an urgent `tell`-style steering note asking it to abort and run with a timeout
 //!
 //! Alerts fire once per stall and repeat after 60 min if the worker stays stuck. Persisted in
 //! `$PERCH_HOME/stall/<name>.json` so both `perch-web` restarts and one-shot `perch remote sync`
@@ -269,7 +269,7 @@ where
                     c.name
                 );
                 let worker_text = format!(
-                    "your tool call has been running {mins} min without output; abort and use timeout/job run"
+                    "your tool call has been running {mins} min without output; abort and rerun with a timeout or in the background"
                 );
                 next.last_alert_at = Some(now);
                 alerts.push(StallAlert {
@@ -441,7 +441,7 @@ mod tests {
         assert_eq!(worker_msgs[0].urgent, Some(true));
         assert_eq!(
             worker_msgs[0].text,
-            "your tool call has been running 1 min without output; abort and use timeout/job run"
+            "your tool call has been running 1 min without output; abort and rerun with a timeout or in the background"
         );
 
         // 59 min after first alert: still silent

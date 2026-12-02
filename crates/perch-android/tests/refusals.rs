@@ -113,7 +113,7 @@ impl World {
         let host = kw.host.unwrap_or(HOST);
         let mut r = json!({"v": 1, "kind": kw.kind.unwrap_or("lease"), "id": rid, "host": host, "worker": "refusal-test",
             "session": format!("perch:refusal-test@{host}"), "entry": kw.entry.unwrap_or(ENTRY), "lease_ms": 12 * 3_600_000,
-            "purpose": "P2 gate: phone-side refusal test (dummy value)", "caller": "test-refusals",
+            "purpose": "Phone-side refusal test (dummy value)", "caller": "test-refusals",
             "created": self.now, "expires": kw.expires.unwrap_or(self.now + 3_600_000), "nonce": hex(&random_bytes::<16>()),
             "eph": b64(eph.public_key().to_public_key_der().unwrap().as_bytes())});
         if let Some(Value::Object(x)) = kw.extra {
@@ -136,7 +136,7 @@ impl World {
         if kw.tamper {
             b = String::from_utf8(b)
                 .unwrap()
-                .replace("P2 gate", "P2 GATE")
+                .replace("Phone-side", "PHONE-SIDE")
                 .into_bytes();
         }
         // The relay serves it as open with a future expiry whatever the bytes say (it lies).
@@ -420,7 +420,7 @@ fn lying_relay_refusals_and_good_requests() {
     assert_eq!(p["title"], "refusal-test: Refusals/entry");
     assert_eq!(
         p["description"],
-        "refusal-test will sudo, reboot and unlock refusal-test until done (max 12 h)\n\nP2 gate: phone-side refusal test (dummy value)"
+        "refusal-test will sudo, reboot and unlock refusal-test until done (max 12 h)\n\nPhone-side refusal test (dummy value)"
     );
     assert_eq!(
         o.msg,
@@ -724,7 +724,7 @@ fn broker_approval_and_refusals() {
     let o = open_in_app(&w.e, &w.ks, &rid_exp, false);
     assert!(o.msg.contains("expired") && o.prompt.is_none());
 
-    // 7. KeePass vault blob substituted into kind="broker".
+    // 7. Secret-entry vault blob substituted into kind="broker".
     let rid_sub = format!("brk-{}", hex(&random_bytes::<12>()));
     let vault_bl = w.blob(ENTRY, None, None, None, None);
     w.queue_broker(&rid_sub, &digest, vault_bl, None, false, false);

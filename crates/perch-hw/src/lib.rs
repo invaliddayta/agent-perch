@@ -1,8 +1,6 @@
 //! Linux hardware sampler: CPU busy delta, model, cores, loadavg, mem/swap, statvfs disk,
 //! uptime, hwmon/thermal_zone temps, system power & AMD APU PPT, battery, Apple AGX GPU,
 //! NVIDIA GPU (`nvidia-smi`), and `draw_watts`.
-//!
-//! 100% parity with `ext/hw.ts` and `drawWatts` in `web/devices.ts`.
 
 use perch_types::{Battery, FreeTotal, Gpu, Hw, PowerReading, TempReading, UsedTotal};
 use serde::{Deserialize, Serialize};

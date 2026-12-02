@@ -221,9 +221,12 @@ mod tests {
         );
         assert!(matches!(&stop_res[0], BridgeCommand::ToolResult { ok: true, .. }));
 
-        // Boss prompt contains guidance, worker table, and catalogue
+        // Boss prompt contains guidance, worker table, and catalogue (and RULES.md only if present)
         let bp = boss_prompt(&paths);
         assert!(bp.contains("You are the boss") && !bp.contains("- alpha:"));
+        assert!(!bp.contains("RULES.md"));
+        std::fs::write(paths.rules(), "# Rules\n").unwrap();
+        assert!(boss_prompt(&paths).contains("RULES.md"));
         let ws = boss_workers_section(&paths, t0 + 80);
         assert!(ws.contains("- alpha: working") && !ws.contains(" ago") && !ws.contains('$'));
         assert!(worker_table(&paths, false, t0 + 80).contains("alpha"));
@@ -269,7 +272,9 @@ mod tests {
         let wp = worker_prompt(&paths, "w1");
         assert!(wp.contains("You are worker \"w1\""));
         assert!(!wp.contains("sleep 600"));
-        assert!(wp.contains("job wait"));
+        assert!(!wp.contains("worker-closeout"));
+        assert!(!wp.contains("job wait"));
+        assert!(wp.contains("Wait on events instead of `sleep`-polling"));
 
         engine.handle_host(
             HostMessage::SessionStart {

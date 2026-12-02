@@ -1,5 +1,4 @@
-//! Incremental v3 cached spend accounting and bounded background spend service.
-//! 100% parity with `web/spend*.ts` (`96f524f`).
+//! Incremental cached spend accounting and bounded background spend service.
 
 pub mod accounts;
 pub mod index;

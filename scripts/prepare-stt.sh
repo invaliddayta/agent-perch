@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Verifies a Fluid Speech Pro 1.0 FP16 model directory and warms the persistent tinygrad
-# kernel cache so restarts decode immediately.
+# Verifies a local Parakeet TDT 0.6B v3 (Fluid Speech Pro 1.0) FP16 safetensors model directory
+# and warms the persistent tinygrad GPU kernel cache so restarts decode immediately.
+# Note: this script does NOT download weights; see docs/STT.md for expected files.
 #
 # Model directory: $1, or $PERCH_STT_MODEL, or $PERCH_HOME/models/fluid-speech-pro-fp16.
 # Tell perch if you use a custom directory: perch install --stt-model DIR

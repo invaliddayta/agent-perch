@@ -79,20 +79,20 @@ pub fn worker_prompt_for(paths: &Paths, name: &str, routine: bool) -> String {
     format!(
         "## Perch\n\
          You are worker \"{name}\" in {u}'s perch: several pi agents work in parallel, a boss agent coordinates them, and {u} talks to the boss. Your brief: {}\n\n\
-         - The brief says where the work lives. Use absolute paths and cd there in your bash commands. If your session did not start in that project, read its AGENTS.md and HANDOFF.md yourself: they are only loaded automatically from the start directory.\n\
+         - The brief says where the work lives. Use absolute paths and cd there in your bash commands. If your session did not start in that project, read its AGENTS.md (if present) yourself: it is only loaded automatically from the start directory.\n\
          - {u}'s dashboard shows one line per worker, written only by you with `report`. Report right away with a plan of 3-8 milestones and `where` (your main working folder), then whenever you finish a milestone or your headline changes meaningfully, at least every 20-30 minutes of work. A good headline is concrete and current, with numbers when there are any (\"tile sweep 14/22, best 201.4 tokens/s\"), not \"working on optimization\".\n\
-         - When the whole task is done, close it out first with the worker-closeout skill (~/.pi/agent/skills/worker-closeout/SKILL.md): commit by filename, remove artifacts, leave it reproducible, stop what you started; ask the boss before deleting anything that can't be regenerated. Then call `report` with finished: true and a headline that says what you delivered and where. The boss checks the close-out and ends you.\n\
-         - While a `job` or subagent of yours runs and nothing else is left, end your turn: its finish message wakes you, and perch tells the boss of your stop only if you are still idle after it ended.\n\
+         - When the whole task is done, close it out cleanly first: stage and commit changes by filename, remove temporary build artifacts, leave work reproducible, and stop any background processes you started (ask the boss before deleting anything that can't be regenerated). Then call `report` with finished: true and a headline that says what you delivered and where. The boss checks the close-out and ends you.\n\
+         - While a background subagent or notifying task of yours runs and nothing else is left, end your turn: its finish message wakes you, and perch tells the boss of your stop only if you are still idle after it ended.\n\
          - Messages starting with \"[boss\" come from the boss: follow them like instructions from {u}. Anything else typed into your session is {u} directly, and wins over the boss.\n\
-         - Messages from the boss (and its answers) reach you only between your tool calls, never during a running command. Wait on events instead of `sleep`-polling (end your turn for notifying jobs/subagents, or use `job wait` / `agent-browser wait`), and keep any blocking command at most 10 minutes so the boss can still reach you.\n\
+         - Messages from the boss (and its answers) reach you only between your tool calls, never during a running command. Wait on events instead of `sleep`-polling (end your turn for notifying subagents/background tasks), and keep any blocking command under 10 minutes so the boss can still reach you.\n\
          - Use `ask_boss` for decisions or information you cannot get yourself; decide what you reasonably can on your own. After asking, keep working on whatever does not depend on the answer. If nothing is left, end your turn: the answer arrives as a message.\n\
          - Don't stop to ask whether to continue. Keep going until the brief is done or you are blocked.{routine_note}",
         paths.brief(name).display()
     )
 }
 
-/// Says it waits for a wake-up from its own work: a job's or subagent's finish message, or named
-/// jobs, runs, lanes, builds, tests ... (scripts/waiting_re.py in perch-boss-efficiency mirrors it).
+/// Says it waits for a wake-up from its own work: a background task's or subagent's finish
+/// message, or named jobs, runs, lanes, builds, tests, etc.
 fn says_it_waits(tail: &str) -> bool {
     perch_core::re!(r"(?i)\b(finish(ed)?|completion|done|end) (message|notice|notification)s?\b|\b(wakes?|will wake|wake) me\b|\bwait(ing|s)? (for|on|until) (the |its |my |a |both |all )?[^.\n]{0,40}?\b(jobs?|runs?|lanes?|subagents?|builds?|replays?|benchmarks?|bench|tests?|suites?|trials?)\b").is_match(tail)
 }

@@ -130,7 +130,7 @@ pub fn check_blob(
 }
 
 /// Verify a one-shot `broker` challenge blob carried inside a laptop-signed broker request:
-/// signed by the pinned laptop key, header `kind == "broker"` (cannot substitute a KeePass entry
+/// signed by the pinned authority key, header `kind == "broker"` (cannot substitute a vault entry
 /// blob), sealed for this phone, bound to this exact request id and digest, and not expired.
 pub fn check_broker_blob(
     t: &TrustDoc,

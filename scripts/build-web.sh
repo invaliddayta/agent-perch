@@ -3,11 +3,11 @@
 # (perch-settings) and 3D viewer (perch-viewer) for wasm32 and
 # write an immutable, content-hashed dist to $1 (default target/web-dist). Run inside
 # `nix develop` (needs cargo, wasm-bindgen 0.2.130, wasm-opt). %HOST% in sw.js and the manifest
-# becomes $PERCH_DIST_HOST (default: this machine's hostname), as web/build.ts did.
+# becomes $PERCH_DIST_HOST (default: "perch").
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 out=$(realpath -m "${1:-$root/target/web-dist}")
-host=${PERCH_DIST_HOST:-$(cat /proc/sys/kernel/hostname 2>/dev/null || uname -n)}
+host=${PERCH_DIST_HOST:-perch}
 static=$root/web-static
 cd "$root"
 

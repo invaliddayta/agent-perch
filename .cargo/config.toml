@@ -1,7 +1,6 @@
-# Every `cargo test` and `cargo run` in this checkout gets a throwaway perch home, its own tmux
-# server and no job broker, whatever the caller's shell says: a perch worker's shell names the
-# live ones, and on 30 Nov a unit test typed into the live boss session that way.
-# (scripts/run-tests.sh runs the test binaries itself and sets its own.)
+# Isolate `cargo test` and `cargo run` from any live Perch instance in the caller's shell:
+# always use a throwaway perch home, a dedicated tmux socket, and no job broker socket.
+# (scripts/run-tests.sh runs the test binaries directly with its own isolated environment.)
 [env]
 PERCH_HOME = { value = "target/cargo-perch-home", relative = true, force = true }
 PERCH_TMUX_SOCKET = { value = "perch-cargo", force = true }
