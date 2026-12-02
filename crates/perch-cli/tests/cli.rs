@@ -1,5 +1,5 @@
-//! `perch` CLI: flags, texts and exit codes against the TS `bin/perch.ts`, `bin/install.ts`,
-//! `bin/telemetry.ts`, `scripts/dictation-corpus.py` and `ext/remote.ts`. Every test has its own
+//! `perch` CLI integration tests: flags, output formatting, and exit codes across subcommands
+//! (`install`, `telemetry`, `corpus`, `node`, `remote`, etc.). Every test has its own
 //! temp `PERCH_HOME`/`HOME`/tmux socket and runs the real binary with a cleared environment, so
 //! the tests run in parallel and never see the caller's perch.
 mod common;

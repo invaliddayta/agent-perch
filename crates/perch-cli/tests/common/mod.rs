@@ -138,7 +138,10 @@ impl TestEnv {
             .map(|(k, _)| k)
             .filter(|k| {
                 let k = k.to_string_lossy();
-                k.starts_with("PERCH_") || k.starts_with("PI_") || k.starts_with("TMUX")
+                k.starts_with("PERCH_")
+                    || k.starts_with("PI_")
+                    || k.starts_with("TMUX")
+                    || k == "BASH_ENV"
             })
             .collect();
         // SAFETY: called once at the start of a single-test binary, before any other thread of the

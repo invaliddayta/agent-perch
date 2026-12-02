@@ -272,7 +272,7 @@ impl ApprovalStore {
         out
     }
 
-    /// Dashboard snapshot view of open approvals (matches `web/server.ts`).
+    /// Dashboard snapshot view of open approvals.
     pub fn pending_summaries(&self) -> Vec<PendingApprovalSummary> {
         self.list_approvals(false)
             .into_iter()
@@ -809,7 +809,7 @@ impl ApprovalStore {
                 .is_some_and(|exp| exp > now_ms())
     }
 
-    /// Card text after the requester's name, matching `web/approvals.ts` & the phone/laptop dialogs.
+    /// Card summary text shown after the requester's name in dashboard and phone dialogs.
     pub fn grants(&self, req: &Map<String, Value>) -> String {
         let entry = js_string_or(req.get("entry"), "?");
         let lease_ms = req

@@ -225,8 +225,20 @@ mod tests {
         let bp = boss_prompt(&paths);
         assert!(bp.contains("You are the boss") && !bp.contains("- alpha:"));
         assert!(!bp.contains("RULES.md"));
+        let spawn_brief = |p: &Paths| -> String {
+            boss_tool_defs(p)
+                .into_iter()
+                .find(|t| t.name == "spawn")
+                .unwrap()
+                .parameters["properties"]["brief"]["description"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        };
+        assert!(!spawn_brief(&paths).contains("RULES.md"));
         std::fs::write(paths.rules(), "# Rules\n").unwrap();
         assert!(boss_prompt(&paths).contains("RULES.md"));
+        assert!(spawn_brief(&paths).contains("RULES.md"));
         let ws = boss_workers_section(&paths, t0 + 80);
         assert!(ws.contains("- alpha: working") && !ws.contains(" ago") && !ws.contains('$'));
         assert!(worker_table(&paths, false, t0 + 80).contains("alpha"));

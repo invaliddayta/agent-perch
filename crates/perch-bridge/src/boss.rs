@@ -754,7 +754,11 @@ pub fn boss_tool_defs(paths: &Paths) -> Vec<ToolDef> {
                 "type": "object",
                 "properties": {
                     "name": { "type": "string", "description": "Short lowercase name, also the tmux session name: letters, digits, dashes." },
-                    "brief": { "type": "string", "description": "Markdown brief: goal, where the work lives (absolute paths), task-specific constraints, a link to ~/.perch/RULES.md (the user's standing rules; never copy them), what done looks like." },
+                    "brief": { "type": "string", "description": if paths.rules().is_file() {
+                        "Markdown brief: goal, where the work lives (absolute paths), task-specific constraints, a link to ~/.perch/RULES.md (the user's standing rules; never copy them), what done looks like."
+                    } else {
+                        "Markdown brief: goal, where the work lives (absolute paths), task-specific constraints, what done looks like."
+                    } },
                     "model": { "type": "string", "description": "provider/id from the worker model catalogue in your prompt, picked by the task and the catalogue's notes. Leave it out for the default." },
                     "thinking": { "type": "string", "description": "Thinking level (off, minimal, low, medium, high, xhigh, max). Only if the user asked for one; otherwise the catalogue's level for that model applies." },
                     "node": { "type": "string", "description": format!("Start it on this device instead of here (see Devices in your prompt). Nodes: {node_list}.") },

@@ -95,14 +95,14 @@ def main():
         eph = ec.generate_private_key(ec.SECP256R1())
         rid = "kp-" + secrets.token_hex(8)
         r = {"v": 1, "kind": kind, "id": rid, "host": host, "worker": "refusal-test", "session": "perch:refusal-test@" + host,
-             "entry": entry, "lease_ms": 12 * 3600_000, "purpose": "P2 gate: phone-side refusal test (dummy value)", "caller": "test-refusals",
+             "entry": entry, "lease_ms": 12 * 3600_000, "purpose": "Phone-side refusal test (dummy value)", "caller": "test-refusals",
              "created": now, "expires": expires or now + 3600_000, "nonce": secrets.token_hex(16), "eph": b64(spki(eph)), **(extra or {})}
         if test:
             r["test"] = True
         B = json.dumps(r).encode()
         sig = sign(signer, B)
         if tamper:
-            B = B.replace(b"P2 gate", b"P2 GATE")
+            B = B.replace(b"Phone-side", b"PHONE-SIDE")
         call(a.server, "api/approvals", {"b": b64(B), "sig": sig})
         if tamper or (expires and expires < time.time() * 1000):  # perch would not serve these as open: lie
             f = home / "approvals" / f"{rid}.json"

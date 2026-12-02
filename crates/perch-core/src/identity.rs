@@ -18,8 +18,10 @@
 //! - `~/.pi/agent` (and `PI_CODING_AGENT_DIR`) keeps config, extensions, bin, prompts, and skills
 //!   read-only, and mounts `sessions/`, `pi-subagents/`, and `auth.json` rw (so `pi` can refresh
 //!   expiring OAuth tokens inside the tmpfs parent).
-//! - `$XDG_RUNTIME_DIR` starts as an empty `tmpfs`; only `agent-browser` and explicitly declared
-//!   `runtimeBinds` (e.g. a scoped approval broker socket) are mounted.
+//! - `$XDG_RUNTIME_DIR` starts as an empty `tmpfs`. In default (`jobBroker: false`) mode,
+//!   `bus`, `systemd`, `gpu-claims`, and `agent-browser` are mounted along with declared
+//!   `runtimeBinds` (and optional `wayland`). In `jobBroker` mode, only `agent-browser` and
+//!   declared `runtimeBinds` / optional `wayland` are mounted.
 //! - `/etc/ssh/ssh_config.d` is masked with an empty ro `tmpfs` inside the user namespace so
 //!   OpenSSH does not abort on root-owned drop-ins mapped to `nobody`.
 
@@ -564,27 +566,6 @@ fn bwrap_args_mode(
         "--die-with-parent".into(),
     ];
 
-    // Mask the host tmux socket directory inside shared /tmp so sandboxed workers cannot
-    // connect to the tmux server running the unsandboxed boss and `host` workers.
-    let euid = unsafe { libc::geteuid() };
-    let tmux_sub = format!("tmux-{euid}");
-    let mut tmux_dirs = vec![PathBuf::from("/tmp").join(&tmux_sub)];
-    if let Some(td) = std::env::var_os("TMUX_TMPDIR").filter(|v| !v.is_empty()) {
-        let p = PathBuf::from(td).join(&tmux_sub);
-        if !tmux_dirs.contains(&p) {
-            tmux_dirs.push(p);
-        }
-    }
-    for dir in tmux_dirs {
-        if dir.is_dir() {
-            let s = dir.to_string_lossy().into_owned();
-            args.push("--tmpfs".into());
-            args.push(s.clone());
-            args.push("--remount-ro".into());
-            args.push(s);
-        }
-    }
-
     let nix_sock = Path::new("/nix/var/nix/daemon-socket");
     if nix_sock.exists() {
         push_bind(&mut args, "--bind", nix_sock, nix_sock);
@@ -783,6 +764,27 @@ fn bwrap_args_mode(
             args.extend(["--chdir".into(), payload.cwd.clone()]);
         }
         SandboxMode::Legacy => {}
+    }
+
+    // Mask the host tmux socket directory last (after /tmp and $HOME workspace binds) so even
+    // a TMUX_TMPDIR located inside a workspace root cannot expose the host tmux server socket.
+    let euid = unsafe { libc::geteuid() };
+    let tmux_sub = format!("tmux-{euid}");
+    let mut tmux_dirs = vec![PathBuf::from("/tmp").join(&tmux_sub)];
+    if let Some(td) = std::env::var_os("TMUX_TMPDIR").filter(|v| !v.is_empty()) {
+        let p = PathBuf::from(td).join(&tmux_sub);
+        if !tmux_dirs.contains(&p) {
+            tmux_dirs.push(p);
+        }
+    }
+    for dir in tmux_dirs {
+        if dir.is_dir() {
+            let s = dir.to_string_lossy().into_owned();
+            args.push("--tmpfs".into());
+            args.push(s.clone());
+            args.push("--remount-ro".into());
+            args.push(s);
+        }
     }
 
     // Environment variables inside the sandbox.

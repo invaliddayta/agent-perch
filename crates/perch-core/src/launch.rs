@@ -20,8 +20,8 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 /// An inherited `PERCH_EXT` counts only while it exists and is not an older Nix store path
-/// superseded by `root` (a pi reloaded from the retired TS app carries `~/.perch/app/ext/perch.ts`;
-/// an unreloaded boss carries an old `/nix/store/<hash>/pi-ext/perch.ts`).
+/// superseded by `root` (for example when an unreloaded boss still points at an older
+/// `/nix/store/<hash>/pi-ext/perch.ts`).
 fn pick_ext(env: Option<&str>, root: &std::path::Path) -> PathBuf {
     let from_root = root.join("pi-ext").join("perch.ts");
     match env.filter(|v| !v.is_empty()).map(PathBuf::from) {
@@ -192,7 +192,7 @@ pub fn run_script(paths: &Paths, o: &LaunchOptions) -> String {
          # pi gets its own systemd scope. If a command it runs eats the memory, the kernel kills that\n\
          # command and pi carries on (OOMPolicy=continue).\n\
          export XDG_RUNTIME_DIR=\"${{XDG_RUNTIME_DIR:-/run/user/$(id -u)}}\"\n\
-         # OOM order (Rust rewrite): pi and its ext-bridge stay low (100 is the lowest an unprivileged\n\
+         # OOM order: pi and its ext-bridge stay low (100 is the lowest an unprivileged\n\
          # user may set under user@.service); every bash command pi runs raises itself to 1000 through\n\
          # BASH_ENV, so inside the scope the command goes first, never pi.\n\
          echo 100 > /proc/self/oom_score_adj 2>/dev/null\n\
@@ -200,7 +200,7 @@ pub fn run_script(paths: &Paths, o: &LaunchOptions) -> String {
          [ \"${{BASH_ENV:-}}\" = {bash_env} ] || export PERCH_PREV_BASH_ENV=\"${{BASH_ENV:-}}\"\n\
          export BASH_ENV={bash_env} PERCH_RUN_PID=$$\n\
          # The unit name carries run.sh's pid: a resume in the same second as the killed run\n\
-         # would otherwise collide with the old scope (\"already loaded\"; TS had the same race).\n\
+         # would otherwise collide with the old scope (\"already loaded\").\n\
          scope=()\n\
          if command -v systemd-run >/dev/null 2>&1 && systemd-run --user --scope --quiet --collect true >/dev/null 2>&1; then\n\
            unit=\"perch-{}-$(date +%s)-$$.scope\"\n\
@@ -280,7 +280,14 @@ pub const BASH_ENV_FILE: &str = "bash-env.sh";
 const BASH_ENV_HOOK: &str = "# perch: a command run by this agent's pi goes first when memory runs out, never pi.\n\
 # Not for pi's own launcher (a bash wrapper started by run.sh itself): pi stays low.\n\
 [ \"$PPID\" = \"${PERCH_RUN_PID:-}\" ] || echo 1000 > /proc/self/oom_score_adj 2>/dev/null\n\
-if [ -n \"${PERCH_PREV_BASH_ENV:-}\" ] && [ \"$PERCH_PREV_BASH_ENV\" != \"$BASH_ENV\" ]; then . \"$PERCH_PREV_BASH_ENV\"; fi\n";
+if [ -n \"${PERCH_PREV_BASH_ENV:-}\" ] && [ \"$PERCH_PREV_BASH_ENV\" != \"$BASH_ENV\" ] && [ -z \"${_PERCH_BASH_ENV_SOURCING:-}\" ]; then\n\
+  _PERCH_BASH_ENV_SOURCING=1\n\
+  _perch_prev=\"$PERCH_PREV_BASH_ENV\"\n\
+  PERCH_PREV_BASH_ENV=\"\"\n\
+  . \"$_perch_prev\"\n\
+  PERCH_PREV_BASH_ENV=\"$_perch_prev\"\n\
+  unset _perch_prev _PERCH_BASH_ENV_SOURCING\n\
+fi\n";
 
 fn write_scripts(paths: &Paths, o: &LaunchOptions) -> io::Result<()> {
     let hook = paths.agent(&o.name).join(BASH_ENV_FILE);

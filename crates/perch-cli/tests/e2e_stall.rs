@@ -203,7 +203,7 @@ fn web_stall_watchdog_alerts_once_and_skips_job_workers() {
     assert_eq!(stuck_msgs[0]["urgent"], true);
     assert_eq!(
         stuck_msgs[0]["text"],
-        "your tool call has been running 1 min without output; abort and use timeout/job run"
+        "your tool call has been running 1 min without output; abort and rerun with a timeout or in the background"
     );
 
     assert!(
@@ -369,7 +369,7 @@ fn node_stall_sync_and_bridge_delivery() {
     assert_eq!(
         delivered_worker,
         Some((
-            "[perch] your tool call has been running 1 min without output; abort and use timeout/job run",
+            "[perch] your tool call has been running 1 min without output; abort and rerun with a timeout or in the background",
             true
         )),
         "worker delivery mismatch: {worker_cmds:?}"
