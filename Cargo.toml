@@ -35,7 +35,6 @@ perch-usage = { path = "crates/perch-usage" }
 perch-stt = { path = "crates/perch-stt" }
 perch-bridge = { path = "crates/perch-bridge" }
 perch-web = { path = "crates/perch-web" }
-perch-android = { path = "crates/perch-android" }
 
 # Defaults are off wherever a crate allows it; enable only features actually used.
 serde = { version = "1", features = ["derive"] }

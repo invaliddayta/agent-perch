@@ -5,3 +5,5 @@
 PERCH_HOME = { value = "target/cargo-perch-home", relative = true, force = true }
 PERCH_TMUX_SOCKET = { value = "perch-cargo", force = true }
 PERCH_JOB_SOCKET = { value = "", force = true }
+PERCH_STT_CORPUS_DIR = { value = "", force = true }
+PERCH_TELEMETRY_DIR = { value = "", force = true }

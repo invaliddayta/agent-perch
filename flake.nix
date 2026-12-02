@@ -100,9 +100,20 @@
         perch-aarch64 = perchAarch64;
         perch-x86_64 = perchX86_64;
         web-dist = webDist { };
-        # Deploy tree: host binary, GPU STT worker, static node binaries, web assets, shim and bootstrap.
-        # `nix build .#default -o ~/.perch/rust/<rev>` and point units/loader there.
+        # Lean deploy tree: host binary, web assets, pi extension shim, and node bootstrap.
+        # Avoids cross-compiling static musl toolchains or pulling the Python/OpenCL STT closure
+        # on a cold Nix store.
         default = pkgs.runCommand "perch-rust-0.2.0" { } ''
+          mkdir -p $out/bin $out/pi-ext $out/scripts
+          cp ${perch}/bin/perch $out/bin/perch
+          install -m755 ${./scripts/node.sh} $out/scripts/node.sh
+          cp -r ${web-dist} $out/web-dist
+          cp ${./pi-ext/perch.ts} $out/pi-ext/perch.ts
+          printf '%s\n' '${buildTs}' > $out/BUILD_TS
+        '';
+        # Full deploy bundle: adds optional GPU STT worker and static musl binaries for
+        # cross-architecture remote nodes (x86_64 + aarch64).
+        with-nodes = pkgs.runCommand "perch-rust-with-nodes-0.2.0" { } ''
           mkdir -p $out/bin $out/pi-ext $out/scripts
           cp ${perch}/bin/perch $out/bin/perch
           cp ${perchSttWorker}/bin/perch-stt-worker $out/bin/perch-stt-worker
