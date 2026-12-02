@@ -253,6 +253,7 @@ fn viewer_hash_rollout_and_rollback_keep_review_drafts() {
     let (chunk_a, chunk_b) = (viewer_chunk(&dist_a), viewer_chunk(&dist_b));
     assert_ne!(chunk_a, chunk_b);
     let _tmux = Tmux::new(&sock, &["boss"]);
+    write(&home.join("settings.json"), r#"{"stt":{"keepAudio":true}}"#);
     worker(&home, "boss", "idle", "Synthetic boss");
     worker(&home, "cad-test", "idle", "Synthetic CAD worker");
     let model = root.path().join("sample.glb");

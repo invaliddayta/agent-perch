@@ -42,7 +42,8 @@ async fn dictation_take() {
     let pid_file = pdir.path().join("pid");
     let cmd = fake(pdir.path());
     let pf = pid_file.clone();
-    let s = serve_with(move |_, cfg, _| {
+    let s = serve_with(move |_, cfg, opts| {
+        write(&opts.home.join("settings.json"), r#"{"stt":{"keepAudio":true}}"#);
         cfg.stt_cmd = vec!["env".into(), format!("FAKE_PID_FILE={}", pf.display()), cmd[0].clone(), cmd[1].clone()];
         cfg.stt_idle = Duration::from_millis(300);
     })
@@ -178,7 +179,8 @@ while True:
     )
     .unwrap();
     let cmd = vec!["python3".to_string(), script.to_string_lossy().into_owned()];
-    let s = serve_with(move |_, cfg, _| {
+    let s = serve_with(move |_, cfg, opts| {
+        write(&opts.home.join("settings.json"), r#"{"stt":{"keepAudio":true}}"#);
         cfg.stt_cmd = cmd.clone();
         cfg.stt_idle = Duration::from_secs(5);
     })

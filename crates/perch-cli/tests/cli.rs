@@ -454,6 +454,7 @@ fn corpus_commands() {
     assert!(err(&o).starts_with("No corpus directory yet: "));
     let o = env.run(&["corpus", "list"]);
     assert_eq!((o.status.code(), out(&o).as_str()), (Some(0), ""));
+    fs::write(env.home.join("settings.json"), r#"{"stt":{"keepAudio":true}}"#).unwrap();
     let store = DictationStore::new(env.paths());
     let id = perch_core::fs_util::uuid_v4();
     let take = Take {

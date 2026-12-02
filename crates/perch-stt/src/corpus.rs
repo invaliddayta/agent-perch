@@ -1,4 +1,4 @@
-//! Local dictation corpus inspection & export helpers (100% parity with `scripts/dictation-corpus.py`).
+//! Local dictation corpus inspection & export helpers.
 //!
 //! Provides `list`, `export`, `manifest` (`--candidates`), and `play` helpers operating strictly
 //! inside the private corpus directory with `0600` + `O_EXCL` + `O_NOFOLLOW`.
@@ -285,6 +285,7 @@ mod tests {
     #[test]
     fn corpus_list_export_and_manifest_candidates() {
         let tmp = tempdir().unwrap();
+        fs::write(tmp.path().join("settings.json"), r#"{"stt":{"keepAudio":true}}"#).unwrap();
         let store = DictationStore::new(Paths::new(tmp.path()));
         let root = store.corpus_dir();
         let pcm_1s = vec![0u8; 32_000]; // 1.00s at 16 kHz

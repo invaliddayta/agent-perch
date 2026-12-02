@@ -1,14 +1,15 @@
 //! Private, local dictation corpus writer (`DictationStore`).
 //!
-//! 100% parity with `web/stt-store.ts`:
-//! - Corpus root: `~/data/voice/perch-dictation` for default `~/.perch`, else `$PERCH_HOME/perch-dictation`.
+//! - Off by default; opt in via `{"stt": {"keepAudio": true}}` in `~/.perch/settings.json`
+//!   (checked live without restart; fails closed on unreadable/malformed settings).
+//! - Corpus root: `$PERCH_STT_CORPUS_DIR`, or `~/data/voice/perch-dictation` for default
+//!   `~/.perch`, else `$PERCH_HOME/perch-dictation`.
 //! - Strict private permissions: dir `0700`, files `0600`, UID check, `O_NOFOLLOW`, `O_CREAT|O_EXCL` WAVs.
-//! - Live `settings.json` `stt.keepAudio` opt-out without restart (fail closed on unreadable/malformed settings).
 //! - Bounded serialized background queue (max 256 items, max 128 MiB PCM backlog); never throws to callers
 //!   and never logs transcripts, filenames, or user-supplied error messages.
 
 use perch_core::fs_util::now_ms;
-use perch_core::paths::{user_home, Paths};
+use perch_core::paths::Paths;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{HashSet, VecDeque};
@@ -93,16 +94,10 @@ pub fn is_valid_take_id(id: &str) -> bool {
 }
 
 /// Resolve the dictation corpus directory for a given `Paths`.
-/// Default `~/.perch` maps to `~/data/voice/perch-dictation`; alternate/test homes map to `<root>/perch-dictation`.
+/// Honors `PERCH_STT_CORPUS_DIR`; otherwise default `~/.perch` maps to
+/// `~/data/voice/perch-dictation` and alternate/test homes map to `<root>/perch-dictation`.
 pub fn dictation_dir_for(paths: &Paths) -> PathBuf {
-    let root = fs::canonicalize(&paths.root).unwrap_or_else(|_| paths.root.clone());
-    let def = user_home().join(".perch");
-    let def_canon = fs::canonicalize(&def).unwrap_or(def);
-    if root == def_canon {
-        user_home().join("data").join("voice").join("perch-dictation")
-    } else {
-        paths.root.join("perch-dictation")
-    }
+    perch_core::paths::dictation_dir_for(&paths.root)
 }
 
 /// Build a 44-byte mono 16-bit signed LE PCM RIFF/WAVE header.
@@ -216,7 +211,7 @@ fn append_index_row(root: &Path, row: &Value) -> io::Result<()> {
 fn keep_audio(paths: &Paths) -> io::Result<bool> {
     let text = match fs::read_to_string(paths.settings()) {
         Ok(t) => t,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(true),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
         Err(e) => return Err(e),
     };
     let val: Value = serde_json::from_str(&text)
@@ -225,7 +220,7 @@ fn keep_audio(paths: &Paths) -> io::Result<bool> {
         .get("stt")
         .and_then(|s| s.get("keepAudio"))
         .and_then(|b| b.as_bool())
-        != Some(false);
+        == Some(true);
     Ok(keep)
 }
 
@@ -577,9 +572,14 @@ mod tests {
         fs::metadata(p).unwrap().mode() & 0o777
     }
 
+    fn enable_keep_audio(root: &Path) {
+        fs::write(root.join("settings.json"), r#"{"stt":{"keepAudio":true}}"#).unwrap();
+    }
+
     #[test]
     fn private_wavs_are_byte_exact_and_describe_actual_sample_rate() {
         let tmp = tempdir().unwrap();
+        enable_keep_audio(tmp.path());
         let store = DictationStore::new(Paths::new(tmp.path()));
         let dir = store.corpus_dir();
         let data = vec![0u8, 128, 255, 127, 4, 99];
@@ -626,6 +626,7 @@ mod tests {
     #[test]
     fn send_joins_multiple_takes_before_disk_writes_finish_and_ignores_unknown_dups() {
         let tmp = tempdir().unwrap();
+        enable_keep_audio(tmp.path());
         let store = DictationStore::new(Paths::new(tmp.path()));
         let dir = store.corpus_dir();
         let data = vec![0u8, 128, 255, 127, 4, 99];
@@ -672,16 +673,28 @@ mod tests {
     }
 
     #[test]
-    fn opt_out_applied_without_restart_and_malformed_settings_fail_closed() {
+    fn opt_in_and_opt_out_applied_without_restart_and_malformed_settings_fail_closed() {
         let tmp = tempdir().unwrap();
         let store = DictationStore::new(Paths::new(tmp.path()));
         let dir = store.corpus_dir();
         let data = vec![0u8, 128, 255, 127, 4, 99];
 
+        // Default (missing settings.json or empty {}): nothing is stored.
         let a = sample_take(16_000);
         let b = sample_take(16_000);
         store.store_take(a.clone(), data.clone()).wait();
+        assert!(!dir.exists());
 
+        fs::write(tmp.path().join("settings.json"), "{}").unwrap();
+        store.store_take(a.clone(), data.clone()).wait();
+        assert!(!dir.exists());
+
+        // Opting in takes effect live without restart.
+        enable_keep_audio(tmp.path());
+        store.store_take(a.clone(), data.clone()).wait();
+        assert_eq!(read_index(&dir).len(), 1);
+
+        // Opting back out stops recording immediately without restart.
         fs::write(tmp.path().join("settings.json"), r#"{"stt":{"keepAudio":false}}"#).unwrap();
         store.store_take(b.clone(), data.clone()).wait();
         store
@@ -690,13 +703,13 @@ mod tests {
         assert_eq!(read_index(&dir).len(), 1);
         assert!(!dir.join(format!("{}.wav", b.id)).exists());
 
-        // Malformed settings.json also fails closed
+        // Malformed settings.json also fails closed.
         fs::write(tmp.path().join("settings.json"), "{bad json").unwrap();
         store.store_take(b.clone(), data.clone()).wait();
         assert_eq!(read_index(&dir).len(), 1);
 
-        // Re-enabled when key removed
-        fs::write(tmp.path().join("settings.json"), "{}").unwrap();
+        // Re-enabled when explicitly set to true again.
+        enable_keep_audio(tmp.path());
         store.store_take(b.clone(), data.clone()).wait();
         assert_eq!(read_index(&dir).len(), 2);
     }
@@ -704,6 +717,7 @@ mod tests {
     #[test]
     fn write_failures_do_not_throw_and_private_permissions_and_nofollow_enforced() {
         let tmp = tempdir().unwrap();
+        enable_keep_audio(tmp.path());
         let store = DictationStore::new(Paths::new(tmp.path()));
         let dir = store.corpus_dir();
         let data = vec![0u8, 128, 255, 127, 4, 99];

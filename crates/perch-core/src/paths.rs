@@ -1,7 +1,7 @@
-//! $PERCH_HOME path layout (100% compatible with live ~/.perch).
+//! $PERCH_HOME path layout.
 
 use perch_types::BOSS;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub fn user_home() -> PathBuf {
     env_dir("HOME").unwrap_or_else(|| PathBuf::from("/root"))
@@ -29,24 +29,43 @@ pub fn expand_home(dir: &str) -> PathBuf {
     }
 }
 
-/// `~/data/<live>` for the default `~/.perch`, else `$PERCH_HOME/<name>` (isolated test homes).
-fn data_dir(live: &str, name: &str) -> PathBuf {
-    let canon = |p: PathBuf| std::fs::canonicalize(&p).unwrap_or(p);
-    if canon(home()) == canon(user_home().join(".perch")) {
+/// Resolve an auxiliary data directory for an explicit `root`:
+/// 1. Explicit env override (e.g. `PERCH_TELEMETRY_DIR` / `PERCH_STT_CORPUS_DIR`) if non-empty.
+/// 2. `~/data/<live>/<name>` when `root` is the default `~/.perch`.
+/// 3. `<root>/<name>` for alternate or test homes.
+fn data_dir_for_with(root: &Path, override_dir: Option<PathBuf>, live: &str, name: &str) -> PathBuf {
+    if let Some(dir) = override_dir {
+        return dir;
+    }
+    let canon = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let def = user_home().join(".perch");
+    if canon(root) == canon(&def) {
         user_home().join("data").join(live).join(name)
     } else {
-        home().join(name)
+        root.join(name)
     }
 }
 
-/// Telemetry archive root: `~/data/perch/telemetry` (live) or `$PERCH_HOME/telemetry`.
-pub fn telemetry_dir() -> PathBuf {
-    data_dir("perch", "telemetry")
+/// Telemetry archive root for an explicit home: `PERCH_TELEMETRY_DIR`, or `~/data/perch/telemetry`
+/// for default `~/.perch`, else `<root>/telemetry`.
+pub fn telemetry_dir_for(root: &Path) -> PathBuf {
+    data_dir_for_with(root, env_dir("PERCH_TELEMETRY_DIR"), "perch", "telemetry")
 }
 
-/// Dictation corpus root: `~/data/voice/perch-dictation` (live) or `$PERCH_HOME/perch-dictation`.
+/// Telemetry archive root for the active `$PERCH_HOME`.
+pub fn telemetry_dir() -> PathBuf {
+    telemetry_dir_for(&home())
+}
+
+/// Dictation corpus root for an explicit home: `PERCH_STT_CORPUS_DIR`, or
+/// `~/data/voice/perch-dictation` for default `~/.perch`, else `<root>/perch-dictation`.
+pub fn dictation_dir_for(root: &Path) -> PathBuf {
+    data_dir_for_with(root, env_dir("PERCH_STT_CORPUS_DIR"), "voice", "perch-dictation")
+}
+
+/// Dictation corpus root for the active `$PERCH_HOME`.
 pub fn dictation_dir() -> PathBuf {
-    data_dir("voice", "perch-dictation")
+    dictation_dir_for(&home())
 }
 
 #[derive(Debug, Clone)]
@@ -123,4 +142,27 @@ impl Paths {
     pub fn schedule_log(&self) -> PathBuf { self.root.join("schedule-log.jsonl") }
     pub fn schedule_ops_dir(&self) -> PathBuf { self.root.join("schedule-ops") }
     pub fn schedule_mirror(&self) -> PathBuf { self.root.join("schedule-mirror.json") }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn data_dir_override_wins_over_default_and_custom_homes() {
+        let custom_home = PathBuf::from("/tmp/perch-test-home");
+        let overridden = PathBuf::from("/var/tmp/custom-telemetry");
+        assert_eq!(
+            data_dir_for_with(&custom_home, Some(overridden.clone()), "perch", "telemetry"),
+            overridden
+        );
+        assert_eq!(
+            data_dir_for_with(&custom_home, None, "perch", "telemetry"),
+            custom_home.join("telemetry")
+        );
+        assert_eq!(
+            data_dir_for_with(&custom_home, None, "voice", "perch-dictation"),
+            custom_home.join("perch-dictation")
+        );
+    }
 }

@@ -233,7 +233,7 @@ async fn chat_answer_tap_settings() {
     assert_eq!(r.status(), 400);
     let r = post("/api/settings", json!({"settings":{"userName":"[x]"}})).await.unwrap();
     assert_eq!(r.json::<Value>().await.unwrap(), json!({"error":"name: at most 40 characters, no brackets"}));
-    let r = post("/api/settings", json!({"settings":{"userName":" Alice ","memoryMax":"24G","startDir":"/tmp","boss":{"model":"a/b"},"stt":{"keepAudio":false},"bogus":1,
+    let r = post("/api/settings", json!({"settings":{"userName":" Alice ","memoryMax":"24G","startDir":"/tmp","boss":{"model":"a/b"},"stt":{"keepAudio":true},"bogus":1,
         "workerModels":[{"model":"a/b","thinking":"high","note":"  line \r\n two\t \n"}]}})).await.unwrap();
     let v: Value = r.json().await.unwrap();
     assert_eq!(v["ok"], true);
@@ -244,7 +244,7 @@ async fn chat_answer_tap_settings() {
     assert!(saved.get("bogus").is_none());
     assert!(saved.get("memoryMax").is_none());
     assert!(saved.get("startDir").is_none());
-    assert_ne!(saved["stt"]["keepAudio"], false);
+    assert_eq!(saved["stt"]["keepAudio"], false);
 
     // agent brief
     let r = c.get(s.url("/api/agent?name=Bad!")).send().await.unwrap();

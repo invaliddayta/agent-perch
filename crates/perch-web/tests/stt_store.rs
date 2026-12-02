@@ -89,7 +89,11 @@ fn rows(dir: &Path) -> Vec<Value> {
 }
 
 async fn run(input: Option<Vec<u8>>, stt_cmd: Vec<String>) {
-    let s = serve_with(move |_, cfg, _| cfg.stt_cmd = stt_cmd).await;
+    let s = serve_with(move |_, cfg, opts| {
+        write(&opts.home.join("settings.json"), r#"{"stt":{"keepAudio":true}}"#);
+        cfg.stt_cmd = stt_cmd;
+    })
+    .await;
     let (addr, home) = (s.addr, s.home.clone());
     let dir = home.join("perch-dictation");
     let input = input.unwrap_or_else(fixture);

@@ -531,17 +531,11 @@ pub struct WorkerModel {
     pub note: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SttSettings {
-    #[serde(default = "default_true")]
+    #[serde(default)]
     pub keep_audio: bool,
-}
-
-impl Default for SttSettings {
-    fn default() -> Self {
-        Self { keep_audio: true }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

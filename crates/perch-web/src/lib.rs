@@ -60,7 +60,7 @@ pub struct TlsOptions {
 }
 
 /// Settings the TS server took from the environment. [`ServerConfig::from_env`] reads them the
-/// way `web/*.ts` did; tests construct one directly so parallel servers never share env.
+/// process environment; tests construct one directly so parallel servers never share env.
 #[derive(Debug, Clone)]
 pub struct ServerConfig {
     /// `PERCH_PUBLIC_URL`, with a trailing `/` (the `tailscale serve` HTTPS address).
@@ -132,14 +132,10 @@ impl ServerConfig {
     }
 }
 
-/// `~/data/perch/telemetry` for the default home, else `<home>/telemetry` (as perch-core's
-/// `telemetry_dir()`, but for an explicit home instead of `$PERCH_HOME`).
+/// Telemetry archive root for an explicit home (`PERCH_TELEMETRY_DIR`, or `~/data/perch/telemetry`
+/// for the default `~/.perch`, else `<home>/telemetry`).
 pub fn telemetry_dir_for(home: &Path) -> PathBuf {
-    let user = perch_core::paths::user_home();
-    let h = std::fs::canonicalize(home).unwrap_or_else(|_| home.to_path_buf());
-    let def = user.join(".perch");
-    let def = std::fs::canonicalize(&def).unwrap_or(def);
-    if h == def { user.join("data/perch/telemetry") } else { home.join("telemetry") }
+    perch_core::paths::telemetry_dir_for(home)
 }
 
 /// `state.version` when `PERCH_VERSION` is unset: the crate version plus a hash of the served

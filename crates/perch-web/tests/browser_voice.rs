@@ -113,6 +113,7 @@ fn voice_send_with_fake_microphone() {
     let root = short_tmp("voice");
     let home = root.path().join("home");
     let _tmux = Tmux::new(&sock, &["boss", "test-worker"]);
+    write(&home.join("settings.json"), r#"{"stt":{"keepAudio":true}}"#);
     worker(&home, "boss", "idle", "Synthetic boss");
     worker(&home, "test-worker", "idle", "fake worker");
     let fake = root.path().join("fake.py");

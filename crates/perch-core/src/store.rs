@@ -248,7 +248,7 @@ pub fn keep_file(paths: &Paths, path: &str) -> Result<(PathBuf, ChatFile), Strin
 
 pub fn default_settings() -> Settings {
     Settings {
-        stt: Some(SttSettings { keep_audio: true }),
+        stt: Some(SttSettings { keep_audio: false }),
         telemetry: Some(TelemetrySettings { keep: true }),
         boss: ModelChoice::default(),
         worker: ModelChoice::default(),
@@ -313,12 +313,13 @@ pub fn load_settings(paths: &Paths) -> Settings {
         .and_then(|v| v.as_object().cloned())
         .unwrap_or_default();
     let mut s = default_settings();
-    let keep = |v: &serde_json::Value, key| v.get(key).and_then(|v| v.as_bool()).unwrap_or(true);
     if let Some(stt) = obj.get("stt").filter(|v| v.is_object()) {
-        s.stt = Some(SttSettings { keep_audio: keep(stt, "keepAudio") });
+        let keep_audio = stt.get("keepAudio").and_then(|v| v.as_bool()).unwrap_or(false);
+        s.stt = Some(SttSettings { keep_audio });
     }
     if let Some(tel) = obj.get("telemetry").filter(|v| v.is_object()) {
-        s.telemetry = Some(TelemetrySettings { keep: keep(tel, "keep") });
+        let keep = tel.get("keep").and_then(|v| v.as_bool()).unwrap_or(true);
+        s.telemetry = Some(TelemetrySettings { keep });
     }
     let choice = |key| serde_json::from_value::<ModelChoice>(obj.get(key)?.clone()).ok();
     s.boss = choice("boss").unwrap_or(s.boss);
