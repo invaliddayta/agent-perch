@@ -5,9 +5,9 @@ mod common;
 use common::{TestEnv, http_get, inbox};
 use perch_bridge::protocol::{BridgeCommand, HostMessage};
 use perch_bridge::BridgeEngine;
-use perch_core::fs_util::{is_running, now_ms, write_json};
+use perch_core::fs_util::{boot_time_ms, now_ms, write_json};
 use perch_core::paths::Paths;
-use perch_core::remote::{SyncRequest, remote_sync};
+use perch_core::remote::SyncRequest;
 use perch_core::store::send_msg;
 use perch_types::{ActiveTool, BOSS, Msg, MsgKind, Role, State, Status};
 use serde_json::json;
@@ -15,23 +15,13 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-/// Find an alive user-owned ancestor PID that started before `t0` so `is_running(pid, t0)` holds
-/// without waiting 60 s in wall-clock time.
-fn old_alive_pid(t0: u64) -> Option<u32> {
-    let mut pid = std::process::id();
-    for _ in 0..32 {
-        let stat = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-        let close = stat.rfind(')')?;
-        let ppid: u32 = stat.get(close + 2..)?.split(' ').nth(1)?.parse().ok()?;
-        if ppid <= 1 || ppid == pid {
-            break;
-        }
-        if is_running(ppid, t0) {
-            return Some(ppid);
-        }
-        pid = ppid;
-    }
-    None
+// Use this test's live PID as the worker. Backdate the subprocess's boot time by the same
+// amount as the fixture so liveness checks still agree with its real /proc start ticks.
+fn backdated_boot_time(age: Duration) -> String {
+    boot_time_ms()
+        .expect("Linux boot time")
+        .saturating_sub(age.as_millis() as u64)
+        .to_string()
 }
 
 fn seed_working_worker(
@@ -140,7 +130,8 @@ fn web_stall_watchdog_alerts_once_and_skips_job_workers() {
 
     let age = Duration::from_secs(90);
     let t0 = now_ms().saturating_sub(age.as_millis() as u64);
-    let pid = old_alive_pid(t0).expect("ancestor pid older than 90 s");
+    let pid = std::process::id();
+    let boot = backdated_boot_time(age);
     let long_cmd = format!("ssh macos python3 - <<PY\n{}\nPY", "a".repeat(180));
 
     seed_working_worker(
@@ -170,6 +161,7 @@ fn web_stall_watchdog_alerts_once_and_skips_job_workers() {
         ("PERCH_JOB_STATE", &js),
         ("PERCH_JOB_UNITS", &ju),
         ("PERCH_SUBAGENT_RUNS", &sr),
+        ("PERCH_BOOT_TIME", &boot),
     ]);
     let port = web
         .port()
@@ -218,22 +210,18 @@ fn web_stall_watchdog_alerts_once_and_skips_job_workers() {
         chat_text.contains("stuck stalled: no session activity for 1 min"),
         "expected activity entry in chat.jsonl: {chat_text}"
     );
-    // Avoid waiting 5 s in TestEnv::drop for the borrowed ancestor pid.
-    drop(web);
-    let _ = fs::remove_file(paths.status("stuck"));
-    let _ = fs::remove_file(paths.status("runner"));
 }
 
 #[test]
 fn node_stall_sync_and_bridge_delivery() {
-    let env = TestEnv::new("e2e-stall-node");
+    let mut env = TestEnv::new("e2e-stall-node");
     let node_paths = Paths::new(env.root.join("node-home"));
     let host_paths = env.paths();
 
     write_json(&node_paths.settings(), &json!({ "stallAlertMinutes": 1 })).unwrap();
     let age = Duration::from_secs(95);
     let t0 = now_ms().saturating_sub(age.as_millis() as u64);
-    let pid = old_alive_pid(t0).expect("ancestor pid older than 95 s");
+    let pid = std::process::id();
     seed_working_worker(
         &node_paths,
         "collector-loc",
@@ -244,8 +232,17 @@ fn node_stall_sync_and_bridge_delivery() {
         age,
     );
 
-    // First remote_sync detects the stall and queues boss outbox + urgent worker inbox.
-    let res1 = remote_sync(&node_paths, SyncRequest::default(), None);
+    // Apply the clock only to the node subprocesses (tests can run in parallel).
+    env.set("PERCH_HOME", node_paths.root.to_str().unwrap());
+    env.set("PERCH_BOOT_TIME", &backdated_boot_time(age));
+    let sync_node = |req: SyncRequest| -> serde_json::Value {
+        let out = env.run_stdin(&["remote", "sync"], &serde_json::to_string(&req).unwrap());
+        assert!(out.status.success(), "{}", common::err(&out));
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+
+    // First remote sync detects the stall and queues boss outbox + urgent worker inbox.
+    let res1 = sync_node(SyncRequest::default());
     let outbox = res1["outbox"].as_array().expect("outbox array");
     assert_eq!(outbox.len(), 1, "expected 1 outbox alert: {outbox:?}");
     let raw_msg = outbox[0].clone();
@@ -253,15 +250,11 @@ fn node_stall_sync_and_bridge_delivery() {
     assert_eq!(raw_msg["from"], "collector-loc");
     assert_eq!(raw_msg["kind"], "notify");
 
-    // Second remote_sync with ack must NOT emit a duplicate alert.
-    let res2 = remote_sync(
-        &node_paths,
-        SyncRequest {
-            ack: vec![msg_id],
-            ..Default::default()
-        },
-        None,
-    );
+    // Second remote sync with ack must NOT emit a duplicate alert.
+    let res2 = sync_node(SyncRequest {
+        ack: vec![msg_id],
+        ..Default::default()
+    });
     assert_eq!(res2["outbox"].as_array().unwrap().len(), 0);
 
     // Forward the node's outbox message into host boss inbox and verify BridgeEngine formatting.
