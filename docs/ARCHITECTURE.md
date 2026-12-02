@@ -52,7 +52,7 @@ Primary state is stored as plain JSON, JSONL, and Markdown files under `PERCH_HO
 │   └── run.sh              # generated systemd-scope launcher
 ├── questions/<id>.json     # open/answered questions pinned in UI
 ├── reviews/<id>/           # visual/media review bundles (images, video, audio, GLB)
-├── schedule.json           # one-off and recurring systemd timers
+├── schedule.json           # one-off and recurring schedules fired by perch web's schedule loop
 ├── approvals/<id>.json     # end-to-end encrypted approval requests & answers
 ├── vault/                  # phone.json, trust.json, blobs.json
 ├── nodes.json              # registered remote nodes
@@ -63,7 +63,7 @@ Primary state is stored as plain JSON, JSONL, and Markdown files under `PERCH_HO
 Additional default paths when `PERCH_HOME` is the default `~/.perch`:
 - **Host telemetry history:** `~/data/perch/telemetry/` (override with `PERCH_TELEMETRY_DIR`, or disable via `{"telemetry":{"keep":false}}` in `settings.json`; under any custom `PERCH_HOME`, stays inside `$PERCH_HOME/telemetry`).
 - **Opt-in dictation corpus (off by default):** `~/data/voice/perch-dictation/` when `{"stt":{"keepAudio":true}}` is set in `settings.json` (override with `PERCH_STT_CORPUS_DIR`; under a custom `PERCH_HOME`, stays inside `$PERCH_HOME/perch-dictation`).
-- **Task workspaces:** `~/workflows/<hostname>/<agent>` (used as per-worker task folders when spawning workers).
+- **Task workspaces (optional `jobBroker` mode only):** `~/workflows/<hostname>/<agent>` when `"jobBroker": true` is enabled; in default (`jobBroker: false`) mode, workers start in `~` inside the sandbox's ephemeral `tmpfs`.
 - **Remote node runtime symlink:** `~/.local/state/perch-rust/current` on deployed remote nodes.
 
 ## Runtime Architecture
@@ -71,4 +71,4 @@ Additional default paths when `PERCH_HOME` is the default `~/.perch`:
 1. **Extension bridge:** `pi-ext/perch.ts` spawns `perch ext-bridge` over stdio. All state transitions, prompt formatting, tool schemas, and inbox polling happen in Rust (`perch-bridge`), keeping the pi extension thin and dependency-free.
 2. **Process isolation:** Each agent runs inside its own tmux session and transient `systemd-run --user --scope` with `OOMPolicy=continue`. Restarting `perch-web` or `perch-boss` never kills running workers; an OOM in a worker subprocess kills only that subprocess.
 3. **Dashboard streaming:** `perch-web` polls file mtimes and pushes compact SSE snapshots and JSON deltas over `/api/events`. Browser terminals connect to `/api/term` and attach to grouped tmux viewer sessions so mobile and desktop viewports never resize each other.
-4. **Remote nodes:** The boss can spawn workers on secondary Linux machines registered via `perch node add` or `/node.sh`. Both hub and node must be on the same Tailscale tailnet (`/node.sh` is served over HTTPS only). The hub communicates over a dedicated Ed25519 SSH key and restricted `perch remote <op>` commands; for cross-architecture nodes (e.g. `aarch64` Linux), package `nix build .#default` so `bin/perch-<arch>` is available to deploy.
+4. **Remote nodes:** The boss can spawn workers on secondary Linux machines registered via `perch node add` or `/node.sh`. Both hub and node must be on the same Tailscale tailnet (`/node.sh` is served over HTTPS only). The hub communicates over a dedicated Ed25519 SSH key and restricted `perch remote <op>` commands; same-architecture nodes reuse the host `bin/perch` from `.#default`, while cross-architecture nodes (e.g. `aarch64` Linux) require building `.#with-nodes` so static `bin/perch-<arch>` binaries are packaged alongside `bin/perch`.

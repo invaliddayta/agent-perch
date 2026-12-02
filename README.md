@@ -19,9 +19,9 @@ Perch turns [pi](https://pi.dev) into a small autonomous engineering team on you
 - **Single Rust binary + WASM frontend:** One `perch` binary handles the CLI, Axum/rustls dashboard server (`perch web`), pi extension stdio bridge (`perch ext-bridge`), remote node commands, and sandbox wrappers. The UI is compiled to four lean WebAssembly modules (`perch-ui`, `perch-term`, `perch-settings`, and a lazy WebGL2 `perch-viewer` for `.glb` 3D models).
 - **Boss & `bwrap` worker sandboxes:** Workers run inside declarative [bubblewrap (`bwrap`)](docs/SANDBOX.md) guardrail sandboxes by default (`none`), mounting configured `workspaceRoots` (default `projects`, `workflows`, `work`) + `tmp`, with optional `host` execution or custom profiles in `~/.perch/sandboxes.json`.
 - **Resilient process isolation:** Every agent runs in its own tmux session and transient `systemd-run --user --scope` with `OOMPolicy=continue`. Restarting the dashboard never kills workers; an OOM inside a worker command kills only that command.
-- **Plain files, no database:** Primary state lives in `~/.perch` as JSON, JSONL, and Markdown (host telemetry defaults to `~/data/perch/telemetry`, task workspaces to `~/workflows/<host>/<agent>`, and opt-in dictation audio to `~/data/voice/perch-dictation`). Zero extra LLM calls — headlines and milestones are reported directly by the agents.
+- **Plain files, no database:** Primary state lives in `~/.perch` as JSON, JSONL, and Markdown (host telemetry defaults to `~/data/perch/telemetry`, opt-in dictation audio to `~/data/voice/perch-dictation`, and `jobBroker` task workspaces to `~/workflows/<host>/<agent>`). Zero extra LLM calls — headlines and milestones are reported directly by the agents.
 - **Remote nodes:** Spawn and monitor workers on secondary Linux machines over Tailscale + SSH (`perch node add` or `/node.sh`).
-- **Scheduled routines & visual reviews:** One-off (`perch at`) and recurring (`perch every`) systemd user timers, plus rich media review bundles (images, audio, video, and interactive WebGL2 `.glb` 3D models). Note: in default mode without an external `jobBroker`, run `perch review add` from your shell or a `host` worker.
+- **Scheduled routines & visual reviews:** One-off (`perch at`) and recurring (`perch every`) schedules fired by `perch web`'s schedule loop (`schedule.json`, active while `perch web` is running), plus rich media review bundles (images, audio, video, and interactive WebGL2 `.glb` 3D models). Note: in default mode without an external `jobBroker`, run `perch review add` and `perch at`/`schedule` from your shell or a `host` worker.
 - **Optional biometric approval relay & Android app:** End-to-end signed and encrypted approval relay ([protocol docs](docs/APPROVALS.md), [reference client](examples/approval-client.py)) paired with a Gradle-free Rust+Java [Android companion app](docs/ANDROID.md).
 - **Optional local GPU speech-to-text:** Pluggable stdin/stdout STT worker protocol ([STT docs](docs/STT.md)) with an included tinygrad Parakeet TDT 0.6B v3 FP16 reference worker and customizable `~/.perch/stt-jargon.json` vocabulary. Dictation audio saving is **off by default**.
 
@@ -47,7 +47,7 @@ nix build .#default
 # Or omit --host to bind your Tailscale IP (see Tailscale note below):
 # ./result/bin/perch install
 ```
-Keep `./result` (or register a Nix GC root) so `nix-collect-garbage` does not remove the `/nix/store` paths referenced by the generated systemd units. Use `nix develop` for an interactive development shell.
+Keep `./result` (or register a Nix GC root) so `nix-collect-garbage` does not remove the `/nix/store` paths referenced by the generated systemd units. `.#default` is a lean host-only bundle (`bin/perch`, `web-dist`, `pi-ext`, `scripts/node.sh`); use `nix build .#with-nodes` if you also want static cross-architecture remote-node binaries (`x86_64`/`aarch64` musl) and the Nix-packaged GPU STT worker (first cold build compiles cross-toolchains). Use `nix develop` for an interactive development shell.
 
 ### Option B: Build & install with Cargo
 ```bash
@@ -95,7 +95,7 @@ PERCH_TLS=off \
 
 You can run workers on secondary Linux machines while managing them from the main hub dashboard:
 
-1. **Prerequisites:** Both the hub and the remote node must be connected to the same **Tailscale** tailnet, with HTTPS enabled on the hub (`/node.sh` is served over HTTPS only). For cross-architecture nodes (e.g. `aarch64` Linux), build the hub with `nix build .#default` so `bin/perch-<arch>` is packaged alongside `bin/perch`.
+1. **Prerequisites:** Both the hub and the remote node must be connected to the same **Tailscale** tailnet, with HTTPS enabled on the hub (`/node.sh` is served over HTTPS only). Same-architecture nodes reuse the host `bin/perch` from `.#default`; for cross-architecture nodes (e.g. `aarch64` Linux), build the hub with `nix build .#with-nodes` so static `bin/perch-<arch>` binaries are packaged alongside `bin/perch`.
 2. **Bootstrap a node:** Run the hub's bootstrap script on the secondary machine (replace the URL with your hub's HTTPS URL):
    ```bash
    curl -fsSL https://your-hub.example.ts.net/node.sh | bash
@@ -145,11 +145,13 @@ perch --version                           Print version and host architecture
 
 - **No built-in authentication:** Anyone who can reach `perch web` can open your terminals. Bind only to `127.0.0.1` or a private tailnet (e.g. Tailscale); `perch install` and `perch web` refuse `0.0.0.0`.
 - **Origin & Host guards:** Mutating HTTP routes, WebSockets (`/api/term`, `/api/stt`), and review media enforce same-origin checks and `PERCH_HOSTNAMES` host validation so unrelated browser tabs cannot drive the dashboard.
-- **`bwrap` guardrail sandbox (default `none`):** Workers start with an empty `$HOME` `tmpfs` plus an allowlist of dev/toolchain paths, configured `workspaceRoots` + `tmp` read-write, restricted `~/.perch` and `~/.pi/agent`, isolated `XDG_RUNTIME_DIR`, and masked `/tmp/tmux-<uid>` with `TMUX`/`TMUX_PANE` unset. Shared `/tmp`, host PID namespace, full network, and writable dev caches remain accessible — treat `none` as a guardrail against accidental host modification by cooperative agents, not a hardened boundary against hostile code. See [`docs/SANDBOX.md`](docs/SANDBOX.md).
+- **`bwrap` guardrail sandbox (default `none`):** Workers start in `~` inside an empty `$HOME` `tmpfs` plus an allowlist of dev/toolchain paths, configured `workspaceRoots` + `tmp` read-write, restricted `~/.perch` and `~/.pi/agent`, filtered `XDG_RUNTIME_DIR`, and masked `/tmp/tmux-<uid>` with `TMUX`/`TMUX_PANE` unset. Default mode still binds `$XDG_RUNTIME_DIR/bus` and `systemd/`, mounts the rest of `/` read-only (including `/run` sockets), shares `/tmp`, keeps host PID namespace and full network, and mounts dev caches writable — treat `none` as a guardrail against accidental host modification by cooperative agents, not a hardened boundary against hostile code. See [`docs/SANDBOX.md`](docs/SANDBOX.md).
 - **Untrusted approval relay (post-enrollment):** After first-use TOFU trust pinning (verify the authority code shown on the phone during enrollment), the Android companion app enforces 17 cryptographic refusal checks (pinned P-256 trust authority, daemon request signatures, RSA-OAEP StrongBox/TEE blob unwrapping, replay protection, and ECDH+HKDF encrypted answers). See [`docs/APPROVALS.md`](docs/APPROVALS.md).
-- **Local data & outbound requests:** Dictation audio recording is **off by default** (opt in via `"stt": {"keepAudio": true}` in `~/.perch/settings.json`). The only outbound network requests Perch makes are optional provider quota probes (`crates/perch-usage`), which read `pi`'s local OAuth tokens and query provider web quota endpoints (`claude.ai`, `chatgpt.com`, `api.mistral.ai`).
+- **Local data & outbound requests:** Dictation audio recording is **off by default** (opt in via `"stt": {"keepAudio": true}` in `~/.perch/settings.json`). The only outbound network requests Perch makes are provider quota probes (`crates/perch-usage`), which run for every provider `pi` is logged in to, reading `pi`'s local OAuth tokens and querying provider quota endpoints (`api.anthropic.com/api/oauth/usage`, `chatgpt.com`, `api.mistral.ai`).
 
 ## Configuration (Environment Variables)
+
+> **Setting variables on installed systemd services:** `perch install` persists only host, port, public URL, STT model, and hostnames in `~/.perch/install.json`. To pass any other variable below to the installed `perch-web` or `perch-boss` service, add a systemd user drop-in via `systemctl --user edit perch-web.service` (with `[Service]` / `Environment=KEY=VALUE`) and restart the unit.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -181,11 +183,12 @@ Build the WASM frontend bundle **first** (several `perch-cli` integration suites
 # 2. Clippy (zero warnings)
 cargo clippy --workspace --all-targets -- -D warnings
 
-# 3. Core + non-systemd tests (matches GitHub CI; needs tmux, bubblewrap, openssl)
+# 3. Core + non-systemd, no-pi tests (matches GitHub CI; needs tmux, bubblewrap, openssl)
 cargo test --workspace --exclude perch-cli
 cargo test -p perch-cli --bins
-cargo test -p perch-cli --test cache_warming
-cargo test -p perch-cli --test identity_sandbox
+for t in cache_warming identity_sandbox e2e_recovery e2e_reviews e2e_spend_web e2e_stall e2e_stt e2e_tidy e2e_usage_web e2e_web_smoke web_bind worker_models; do
+  cargo test -p perch-cli --test "$t"
+done
 cargo test --manifest-path crates/perch-ui/Cargo.toml --lib
 cargo test --manifest-path crates/perch-viewer/Cargo.toml --lib
 

@@ -70,7 +70,7 @@ If you want to collect a private local corpus for personal accuracy evaluation o
 
 - The setting is checked live without restarting `perch-web` (and cannot be enabled from the web Settings UI; malformed JSON fails closed).
 - When enabled, private WAV files (`0600`) and `index.jsonl` (`0600`) are written inside a `0700` directory at `~/data/voice/perch-dictation` (for the default `~/.perch`), `$PERCH_HOME/perch-dictation` (for a custom `PERCH_HOME`), or `$PERCH_STT_CORPUS_DIR` if set.
-- **No automatic retention limit** is applied while enabled. Inspect, export, or prune takes with `perch corpus list|play|export|manifest`, or set `keepAudio` back to `false` and delete the directory.
+- **No automatic retention limit** is applied while enabled. Inspect or export takes with `perch corpus list|play|export|manifest`, or set `keepAudio` back to `false` and delete the directory.
 
 ## Custom Vocabulary / Jargon Rules
 
