@@ -1,0 +1,18 @@
+[package]
+name = "perch-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+perch-types.workspace = true
+perch-glb.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+base64.workspace = true
+sha2.workspace = true
+libc.workspace = true
+chrono.workspace = true
+regex.workspace = true
+flate2.workspace = true
+tempfile.workspace = true

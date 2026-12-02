@@ -1,0 +1,34 @@
+[package]
+name = "perch-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+hyper.workspace = true
+rustls-pki-types.workspace = true
+perch-types.workspace = true
+perch-core.workspace = true
+perch-hw.workspace = true
+perch-spend.workspace = true
+perch-approvals.workspace = true
+perch-usage.workspace = true
+perch-stt.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+axum.workspace = true
+hyper-util.workspace = true
+futures-util.workspace = true
+tokio-rustls.workspace = true
+rustls.workspace = true
+base64.workspace = true
+# Workspace crates already in the lock: PTY/openpty/ioctl/O_NOFOLLOW (libc), the brief/Host
+# parsers ported 1:1 from TS (regex), telemetry .jsonl.gz rotation (flate2).
+libc.workspace = true
+regex.workspace = true
+flate2.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+reqwest.workspace = true

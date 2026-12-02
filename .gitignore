@@ -1,8 +1,12 @@
-node_modules
-web/dist
-web/voice
-# Left in a v1 checkout after pulling v2 (build output, settings, speech assets)
-/dist/
-/.state/
-/.env
-/public/
+/target/
+crates/*/target/
+/android/build/
+/android/jni-test/*.class
+*.swp
+*.swo
+.DS_Store
+__pycache__/
+*.pyc
+.pytest_cache/
+result
+result-*

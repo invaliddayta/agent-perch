@@ -1,0 +1,73 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/perch-types",
+    "crates/perch-glb",
+    "crates/perch-hw",
+    "crates/perch-core",
+    "crates/perch-spend",
+    "crates/perch-approvals",
+    "crates/perch-usage",
+    "crates/perch-stt",
+    "crates/perch-bridge",
+    "crates/perch-web",
+    "crates/perch-cli",
+    "crates/perch-android",
+]
+exclude = [
+    "crates/perch-ui",
+    "crates/perch-viewer",
+]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+perch-types = { path = "crates/perch-types" }
+perch-glb = { path = "crates/perch-glb" }
+perch-hw = { path = "crates/perch-hw" }
+perch-core = { path = "crates/perch-core" }
+perch-spend = { path = "crates/perch-spend" }
+perch-approvals = { path = "crates/perch-approvals" }
+perch-usage = { path = "crates/perch-usage" }
+perch-stt = { path = "crates/perch-stt" }
+perch-bridge = { path = "crates/perch-bridge" }
+perch-web = { path = "crates/perch-web" }
+perch-android = { path = "crates/perch-android" }
+
+# Defaults are off wherever a crate allows it; enable only features actually used.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+regex = "1"
+libc = "0.2"
+base64 = "0.22"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+chrono = { version = "0.4", default-features = false, features = ["std", "now"] }
+
+# async runtime + HTTP (server: axum/hyper; client: reqwest) — one stack, rustls+ring only
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync", "fs", "process", "signal"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws", "json", "query"] }
+hyper = { version = "1", default-features = false, features = ["server", "http1"] }
+hyper-util = { version = "0.1", default-features = false, features = ["server", "http1", "tokio", "service"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pki-types = { version = "1", features = ["std"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "json"] }
+
+# crypto (approvals verification, Android engine)
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "ecdh", "pkcs8", "std", "getrandom"] }
+ecdsa = { version = "0.17", default-features = false, features = ["der", "pkcs8", "algorithm", "std"] }
+aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc"] }
+hkdf = "0.13"
+sha2 = "0.11"
+
+jni = { version = "0.21", default-features = false }
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

@@ -1,0 +1,42 @@
+{
+  "tier1": [
+    { "pattern": "\\btiny[\\s-]+grad\\b", "replacement": "tinygrad" },
+    { "pattern": "\\bsub[\\s-]+agents\\b", "replacement": "subagents" },
+    { "pattern": "\\bsub[\\s-]+agent\\b", "replacement": "subagent" },
+    { "pattern": "\\btail[\\s-]+scale\\b", "replacement": "Tailscale" },
+    { "pattern": "\\btail[\\s-]+net\\b", "replacement": "tailnet" },
+    { "pattern": "\\bkey[\\s-]*pass\\b", "replacement": "KeePass" },
+    { "pattern": "\\bv[\\s-]+ram\\b", "replacement": "VRAM" },
+    { "pattern": "\\bxhi\\b", "replacement": "xhigh" },
+    { "pattern": "\\bwork[\\s-]+trees\\b", "replacement": "worktrees" },
+    { "pattern": "\\bwork[\\s-]+tree\\b", "replacement": "worktree" },
+    { "pattern": "\\bsafe[\\s-]+tensors\\b", "replacement": "safetensors" },
+    { "pattern": "\\bjson[\\s-]+l\\b", "replacement": "JSONL" },
+    { "pattern": "\\bt[\\s-]+mux\\b", "replacement": "tmux" },
+    { "pattern": "\\bb[\\s-]+wrap\\b", "replacement": "bwrap" },
+    { "pattern": "\\bg[\\s-]+guf\\b", "replacement": "GGUF" }
+  ],
+  "tier2": [
+    {
+      "pattern": "\\bgwen\\b",
+      "replacement": "Qwen",
+      "context": [
+        "model", "models", "asr", "stt", "llm", "local", "vram", "gpu",
+        "token", "tokens", "teacher", "whisper", "parakeet", "fluid", "voxtral",
+        "lfm", "gemma", "claude", "opus", "gemini", "benchmark", "eval", "dictation",
+        "audio", "inference", "quant", "fp16", "bf16", "int8", "gguf", "llama",
+        "thinking", "prompt", "context"
+      ]
+    },
+    {
+      "pattern": "\\bpurge\\b",
+      "replacement": "Perch",
+      "context": [
+        "agent", "agents", "boss", "worker", "workers", "dictation", "stt", "app",
+        "brief", "card", "cards", "dashboard", "notify", "notification", "review",
+        "session", "android", "web", "whisper", "parakeet", "fluid", "perch", "rust",
+        "server", "mobile", "send", "voice", "transcript", "laptop", "phone"
+      ]
+    }
+  ]
+}

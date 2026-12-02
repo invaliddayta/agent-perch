@@ -1,0 +1,8 @@
+# Every `cargo test` and `cargo run` in this checkout gets a throwaway perch home, its own tmux
+# server and no job broker, whatever the caller's shell says: a perch worker's shell names the
+# live ones, and on 30 Nov a unit test typed into the live boss session that way.
+# (scripts/run-tests.sh runs the test binaries itself and sets its own.)
+[env]
+PERCH_HOME = { value = "target/cargo-perch-home", relative = true, force = true }
+PERCH_TMUX_SOCKET = { value = "perch-cargo", force = true }
+PERCH_JOB_SOCKET = { value = "", force = true }
