@@ -1,0 +1,32 @@
+[package]
+name = "perch-term"
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+
+# Own workspace (like perch-ui and perch-viewer, which the root excludes): built only for
+# wasm32 by scripts/build-web.sh, unit-tested natively with `cargo test` here.
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = [
+    "Window", "Document", "HtmlDocument", "Element", "HtmlElement", "HtmlCanvasElement",
+    "HtmlTextAreaElement", "CanvasRenderingContext2d", "TextMetrics", "CssStyleDeclaration",
+    "Node", "Event", "EventTarget", "AddEventListenerOptions", "KeyboardEvent", "MouseEvent",
+    "WheelEvent", "TouchEvent", "TouchList", "Touch", "InputEvent", "CompositionEvent",
+    "ClipboardEvent", "DataTransfer", "MessageEvent", "CloseEvent", "WebSocket", "BinaryType",
+    "ResizeObserver", "Location", "Navigator", "Clipboard", "DomRect",
+] }
+vte = { version = "0.15", default-features = false }
+unicode-width = { version = "0.2", default-features = false }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
