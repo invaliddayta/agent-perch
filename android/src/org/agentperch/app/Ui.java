@@ -11,7 +11,7 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** The dashboard's look for the native screens: its colours (web/src/style.css), Inter and its
+/** The dashboard's look for the native screens: its colours (web-static/style.css), Inter and its
  * mono font, cards and buttons. */
 final class Ui {
     private Ui() {}

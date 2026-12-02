@@ -22,7 +22,7 @@ import javax.crypto.spec.OAEPParameterSpec;
 import javax.crypto.spec.PSource;
 
 /**
- * The phone's two hardware keys in the AndroidKeyStore (DESIGN §3). They never leave the
+ * The phone's two hardware keys in the AndroidKeyStore (see docs/APPROVALS.md). They never leave the
  * TEE/StrongBox: the Rust engine only gets public keys, the RSA-OAEP unwrap of one blob key
  * (inside the authenticated BiometricPrompt callback) and signatures over bytes it built.
  *

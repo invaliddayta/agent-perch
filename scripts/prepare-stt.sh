@@ -2,11 +2,12 @@
 # Verifies a Fluid Speech Pro 1.0 FP16 model directory and warms the persistent tinygrad
 # kernel cache so restarts decode immediately.
 #
-# Model directory: $1, or $PERCH_STT_MODEL, or ~/data/models/fluid-speech-pro-fp16.
+# Model directory: $1, or $PERCH_STT_MODEL, or $PERCH_HOME/models/fluid-speech-pro-fp16.
 # Tell perch if you use a custom directory: perch install --stt-model DIR
 set -euo pipefail
 
-DIR=${1:-${PERCH_STT_MODEL:-$HOME/data/models/fluid-speech-pro-fp16}}
+PERCH_HOME=${PERCH_HOME:-$HOME/.perch}
+DIR=${1:-${PERCH_STT_MODEL:-$PERCH_HOME/models/fluid-speech-pro-fp16}}
 PERCH_BIN=${PERCH_BIN:-$(command -v perch || true)}
 
 for f in encoder_fp16.safetensors decoder_joint_fp32.safetensors vocab.txt; do

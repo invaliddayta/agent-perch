@@ -52,7 +52,7 @@ PERCH_HOME=${PERCH_HOME:-$HOME/.perch}
 url=${PERCH_URL:-$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("publicUrl") or "")' "$PERCH_HOME/install.json" 2>/dev/null || true)}
 case $url in https://*) ;; *) echo "PERCH_URL must be the dashboard's https:// address (got '$url')" >&2; exit 2 ;; esac
 # Rising with every commit that touches the app or its engine; the short hash names the build.
-# The Java-only app (old repo) reached versionCode 30: this one starts above it, so it updates
+# Starts above earlier Java-only versionCode 30 so upgrades apply cleanly with the same signing key.
 # over an installed Java build (same signing key).
 code=$(git -C "$here" rev-list --count HEAD -- . ../crates/perch-android)
 code=$((code + 101))

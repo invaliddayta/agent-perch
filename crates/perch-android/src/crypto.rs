@@ -1,4 +1,4 @@
-//! The crypto of an approval (DESIGN §3), minus the two hardware keys that stay in the Android
+//! Approval protocol cryptography (see `docs/APPROVALS.md`), minus the two hardware keys in Android
 //! Keystore (the shim does the RSA-OAEP unwrap of `wk` and the ECDSA signature of the answer):
 //!
 //! Blob: payload = AES-256-GCM(k, nonce, ct, aad = SHA-256(h)), k = the shim's unwrap of wk.

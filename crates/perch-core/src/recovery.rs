@@ -110,7 +110,7 @@ pub fn recovery_brief(
     let info_str = if r.info.is_empty() { "(none provided)" } else { &r.info };
     format!(
         "# Recover {}'s pi session\n\n\
-         You are a subagent. Don't run memo. This request comes directly from the user's Settings → Recover session action, not from the stalled boss. Work independently; do not wait for the boss to approve the recovery.\n\n\
+         This recovery request comes directly from the user's Settings → Recover session action, not from the stalled boss. Work independently; do not wait for the boss to approve the recovery.\n\n\
          ## Target and evidence\n\
          - Perch home: {}\n\
          - Target agent: {}\n\
@@ -277,7 +277,7 @@ where
             choice: ModelChoice { model: chosen.model, thinking: chosen.thinking },
             start_dir: paths.root.to_string_lossy().into_owned(),
             prompt: Some(format!(
-                "You are a subagent. Don't run memo. The user launched you for session recovery. Read {} and start.",
+                "The user launched you for session recovery. Read {} and start.",
                 paths.brief(&worker).display()
             )),
             session_file: None,
@@ -444,7 +444,7 @@ mod tests {
         assert_eq!(launched.choice.model, "test/helper");
         assert_eq!(launched.choice.thinking, "high");
         assert!(launched.session_file.is_none());
-        assert!(launched.prompt.unwrap().contains("Don't run memo"));
+        assert!(launched.prompt.unwrap().contains("session recovery"));
 
         // Private permissions & manifest with both session files
         assert_eq!(fs::metadata(&r.record.backup).unwrap().mode() & 0o777, 0o700);

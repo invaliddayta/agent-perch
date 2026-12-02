@@ -61,8 +61,7 @@ impl Req {
         opt_str(&self.r, "kind", "") == "desktop-unlock"
     }
 
-    /// A one-shot personal broker action request (Signal/WhatsApp/Instagram/ADB), carrying a
-    /// laptop-signed StrongBox challenge blob.
+    /// A one-shot external action-broker request carrying a trust-authority-signed challenge blob.
     pub fn broker(&self) -> bool {
         opt_str(&self.r, "kind", "") == "broker"
     }
@@ -83,7 +82,7 @@ impl Req {
         }
     }
 
-    /// What approving a lease grants (LEASE.md). The login entry a host's trust document names:
+    /// Human-readable description of what approving a lease grants. The login entry a host's trust document names:
     /// sudo, reboot and unlock it.
     pub fn grants(&self, totp: bool, trust: Option<&TrustDoc>) -> String {
         let ms = opt_long(&self.r, "lease_ms", MAX_LEASE);

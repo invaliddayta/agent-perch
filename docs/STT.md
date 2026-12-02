@@ -1,23 +1,28 @@
 # Optional Local Speech-to-Text (STT)
 
-The dashboard includes a microphone button in the boss chat (requires HTTPS in browsers). Audio streams over WebSocket (`/api/stt`) as 16 kHz mono signed 16-bit PCM frames to `perch-stt`, which delegates transcription to an external worker command.
+The dashboard includes a microphone button in the boss chat (requires HTTPS in browsers). Audio streams over WebSocket (`/api/stt`) as 16 kHz mono signed 16-bit PCM frames to `perch-stt`, which delegates transcription to an external worker subprocess.
 
 Perch runs completely fine without STT—if no model or worker is configured, the rest of the dashboard is unaffected.
 
 ## Worker Protocol (`PERCH_STT_CMD`)
 
-By default, `perch-web` looks for `stt-worker/worker.py` or the command specified in `PERCH_STT_CMD`. You can plug in **any** transcription engine (whisper.cpp, faster-whisper, Parakeet, tinygrad, etc.) that speaks the newline-delimited JSON + raw PCM stdio protocol:
+By default, `perch-web` launches `<perch> stt-worker`, which execs a sibling `perch-stt-worker` executable (or `PERCH_STT_WORKER`). Override the command with `PERCH_STT_CMD` to plug in **any** transcription engine (whisper.cpp, faster-whisper, Parakeet, tinygrad, etc.) that speaks the newline-delimited JSON + raw PCM stdio protocol:
 
-1. **Startup:** Worker writes `{"type":"ready"}` to stdout once loaded.
-2. **Request:** `perch-stt` writes a JSON header line to stdin:
+1. **Startup:** Worker writes a readiness line to stdout once loaded:
    ```json
-   {"type":"transcribe","id":1,"samples":48000,"final":true}
+   {"ready":true,"loadMs":1240,"device":"CL"}
    ```
-   followed immediately by `samples * 2` bytes of little-endian `int16` PCM at 16 kHz.
+   (or `{"fatal":"reason"}` on startup failure).
+2. **Request:** `perch-web` writes a JSON header line to stdin:
+   ```json
+   {"id":1,"rate":16000,"bytes":96000}
+   ```
+   followed immediately by `bytes` raw little-endian `s16le` mono PCM bytes at `rate` Hz.
 3. **Response:** Worker writes one JSON line to stdout:
    ```json
-   {"type":"result","id":1,"text":"transcribed text","final":true}
+   {"id":1,"text":"transcribed text","ms":180}
    ```
+   (or `{"id":1,"error":"reason"}`).
 
 ## Included Reference Worker (`stt-worker/`)
 
@@ -28,13 +33,13 @@ By default, `perch-web` looks for `stt-worker/worker.py` or the command specifie
 
 ### Setup
 
-1. Download or prepare FP16 model weights:
+1. Verify model weights and warm the GPU kernel cache:
    ```bash
-   ./scripts/prepare-stt.sh "$HOME/data/models/fluid-speech-pro-fp16"
+   ./scripts/prepare-stt.sh "$HOME/.perch/models/fluid-speech-pro-fp16"
    ```
 2. Configure environment variables for `perch-web` as needed:
-   - `PERCH_STT_MODEL`: path to model directory (default `$HOME/data/models/fluid-speech-pro-fp16`).
-   - `PERCH_STT_CMD`: override worker launch command (e.g. a Python virtualenv or alternative STT binary).
+   - `PERCH_STT_MODEL`: path to model directory (default `$PERCH_HOME/models/fluid-speech-pro-fp16`).
+   - `PERCH_STT_CMD`: override worker launch command (e.g. a Python virtualenv running `stt-worker/worker.py` or an alternative STT binary).
    - `DEV`: tinygrad backend (`CL`, `CUDA`, `AMD`, `METAL`, etc.).
    - `PERCH_STT_DEVICE_FILTER`: optional substring filter to pick a specific GPU on multi-GPU hosts.
    - `PERCH_STT_ALLOW_CPU=1`: opt in to slow CPU inference when no GPU is present.
@@ -44,18 +49,24 @@ By default, `perch-web` looks for `stt-worker/worker.py` or the command specifie
 
 `crates/perch-stt/data/jargon.json` contains generic software-engineering phrase normalizations (e.g. `perch`, `tmux`, `systemd`, `GitHub`).
 
-To add your own domain terms, project names, or acronyms without modifying the repository, place a JSON file at `~/.perch/stt-jargon.json` using the same schema:
+To add your own domain terms, project names, or acronyms without modifying the repository, place a JSON file at `~/.perch/stt-jargon.json` using the two-tier regex schema:
 
 ```json
 {
-  "entries": [
+  "tier1": [
+    { "pattern": "\\bkube ernetes\\b", "replacement": "Kubernetes" }
+  ],
+  "tier2": [
     {
-      "canonical": "Kubernetes",
-      "aliases": ["kube ernetes", "kuber netes"],
-      "max_distance": 2
+      "pattern": "\\bkube\\b",
+      "replacement": "Kubernetes",
+      "context": ["cluster", "pod", "deploy", "helm"]
     }
   ]
 }
 ```
 
-User rules are merged on top of the built-in lexicon at startup.
+- `tier1` rules apply unconditionally on word boundaries.
+- `tier2` rules apply only when at least one `context` keyword appears in the utterance.
+
+User rules are appended to the built-in lexicon at startup.

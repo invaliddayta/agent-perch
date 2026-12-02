@@ -14,7 +14,7 @@ Agent Perch is a Rust workspace that compiles into a single CLI/daemon binary (`
 | `perch-web` | Axum HTTP/1.1 + rustls TLS server, SSE state/delta fanout (`/api/events`), push notification stream (`/api/push`), PTY WebSocket multiplexer (`/api/term`), media/file endpoints, STT WebSocket bridge (`/api/stt`), and approval relay routes. |
 | `perch-approvals` | End-to-end encrypted approval relay store: phone key registration, P-256 trust document verification, sealed entry blob storage, idempotent request queue, long-poll notifications, and lease tracking. |
 | `perch-spend` | Incremental JSONL parser over pi session transcripts for per-worker and daily token/USD spend + sparklines. |
-| `perch-usage` | Provider quota/rate-limit probes (Anthropic, OpenAI/Codex, Kimi) with cache and local-time reset formatting. |
+| `perch-usage` | Provider quota/rate-limit probes (Claude, ChatGPT, Mistral Vibe) with cache and local-time reset formatting. |
 | `perch-hw` | Linux `/proc` + `nvidia-smi` hardware telemetry (CPU, RAM, swap, GPU utilization, VRAM) and rolling JSONL telemetry history. |
 | `perch-stt` | Optional speech-to-text broker managing an external STT worker subprocess, jargon post-processing, and optional local dictation corpus storage. |
 | `perch-glb` | Pure-Rust glTF 2.0 / GLB validator and metadata inspector for 3D media reviews. |
@@ -58,6 +58,8 @@ All state is stored as plain JSON, JSONL, and Markdown files under `PERCH_HOME` 
 ├── nodes/<name>/           # remote node configuration & SSH keys
 └── tls/                    # auto-renewed Tailscale HTTPS certificate
 ```
+
+When `PERCH_HOME` is the default `~/.perch`, rolling host telemetry and optional local dictation clips default to `~/data/perch/telemetry/` and `~/data/voice/perch-dictation/` (overrideable via `PERCH_TELEMETRY_DIR` and `PERCH_STT_CORPUS_DIR`; under any custom `PERCH_HOME`, they stay inside `PERCH_HOME`).
 
 ## Runtime Architecture
 

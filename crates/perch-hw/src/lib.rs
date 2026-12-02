@@ -838,7 +838,7 @@ mod tests {
             Some("Core i7-12700K")
         );
         assert_eq!(
-            clean_cpu_model("AMD Ryzen 7 7840U w/ Radeon 780M Graphics").as_deref(),
+            clean_cpu_model("AMD Ryzen 7 7840U w/ Radeon Graphics").as_deref(),
             Some("Ryzen 7 7840U")
         );
         assert_eq!(

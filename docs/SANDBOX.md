@@ -54,6 +54,6 @@ You can define additional named profiles—or customize `none` and allowed works
 ## Security Properties
 
 - **Tamper-resistant staging:** Filtered `bins` and `skills` staging directories live under `$XDG_RUNTIME_DIR/perch-sandbox/` (outside the worker's writable paths), are protected by advisory `flock`, and are mounted read-only inside `bwrap`.
-- **Per-worker isolation:** Each sandboxed worker gets private `/tmp`, isolated `XDG_RUNTIME_DIR` (with only declared `runtimeBinds`), and read-only access to `~/.perch` except its own agent directory (`~/.perch/agents/<name>`).
+- **Per-worker isolation:** Each sandboxed worker gets an isolated `XDG_RUNTIME_DIR` (with only declared `runtimeBinds`), read-only `$HOME` outside its assigned workspace and declared `rwBinds`, and read-only access to `~/.perch` except its own agent directory (`~/.perch/agents/<name>`, with immutable `run.sh`/`brief.md`/`bash-env.sh`) and `~/.perch/agents/boss/inbox`. Host `/tmp` is bound directly for standard tool interoperability.
 - **Path validation:** Profile names, relative bind paths, and runtime bind paths reject `..`, leading `/`, and NUL bytes at load time.
 - **Background jobs (`jobd-wrap` / `job-sandbox`):** Long-running background jobs spawned by a sandboxed worker inherit the worker's sandbox profile so background commands cannot escape the worker's filesystem/tool boundary.

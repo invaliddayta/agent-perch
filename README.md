@@ -40,7 +40,7 @@ Perch turns [pi](https://pi.dev) into a small autonomous engineering team on you
 ```bash
 git clone https://github.com/invaliddayta/agent-perch.git ~/agent-perch
 cd ~/agent-perch
-nix build .#perch .#webDist
+nix build .#perch .#web-dist
 # Or enter the dev shell:
 nix develop
 ```
@@ -78,7 +78,7 @@ PERCH_TMUX_SOCKET=perch-dev \
 PERCH_WEB_DIST="$PWD/target/web-dist" \
 PERCH_PORT=4321 \
 PERCH_TLS=off \
-  ./target/debug/perch web
+  ./target/release/perch web
 ```
 
 ## CLI Reference
@@ -115,7 +115,7 @@ perch --version                           Print version and host architecture
 
 - **No built-in authentication:** Anyone who can reach `perch web` can open your terminals. Bind only to `127.0.0.1` or a private tailnet (e.g. Tailscale); `perch install` refuses `0.0.0.0`.
 - **Origin & Host guards:** Mutating HTTP routes, WebSockets (`/api/term`, `/api/stt`), and review media enforce same-origin checks and `PERCH_HOSTNAMES` host validation so unrelated browser tabs cannot drive the dashboard.
-- **Sandboxed by default:** Workers launch under `none` (`bwrap` read-only home, scoped workspace writes, isolated `/tmp` and `XDG_RUNTIME_DIR`) unless explicitly spawned with `host` or a custom profile.
+- **Sandboxed by default:** Workers launch under `none` (`bwrap` read-only `$HOME`, scoped workspace writes, restricted `~/.perch`, and isolated `XDG_RUNTIME_DIR`, while sharing `/tmp`) unless explicitly spawned with `host` or a custom profile.
 - **Untrusted approval relay:** Even if the Perch server is compromised, the Android companion app enforces 17 cryptographic refusal checks (pinned P-256 trust authority, daemon request signatures, RSA-OAEP StrongBox/TEE blob unwrapping, replay protection, and ECDH+HKDF encrypted answers).
 
 ## Configuration (Environment Variables)
@@ -133,7 +133,7 @@ perch --version                           Print version and host architecture
 | `PERCH_TMUX_SOCKET` | default tmux | Isolated tmux server socket (`tmux -L <name>`) |
 | `PERCH_PI_ARGS` | — | Extra CLI flags passed to every `pi` invocation |
 | `PERCH_STT_CMD` | auto | Override external speech-to-text worker command |
-| `PERCH_STT_MODEL` | `~/data/models/fluid-speech-pro-fp16` | Model directory for `stt-worker` |
+| `PERCH_STT_MODEL` | `~/.perch/models/fluid-speech-pro-fp16` | Model directory for `stt-worker` |
 | `PI_CODING_AGENT_DIR` | `~/.pi/agent` | pi config directory where `extensions/perch.ts` is installed |
 
 ## Development & Testing

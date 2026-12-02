@@ -1,4 +1,4 @@
-//! Who may ask, and which blobs are real (DESIGN §3.2, §3.3) — `Trust.java` in Rust.
+//! Trust document and sealed blob verification (see `docs/APPROVALS.md`).
 //!
 //! Trust document T = {v, phone: this phone's code, laptop: SPKI, daemons: {host: SPKI}, unlock:
 //! {host: entry}, at}, signed (SHA256withECDSA) by the trust authority key. The first T that
