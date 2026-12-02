@@ -75,15 +75,20 @@ const summarize = (entries: any[]) =>
 		};
 	});
 
-async function refreshModelRegistry(ctx?: ExtensionContext) {
+async function refreshedModelList(ctx: ExtensionContext) {
 	try {
-		await ctx?.modelRegistry?.refresh?.({ allowNetwork: false });
-	} catch {}
+		await ctx.modelRegistry.refresh?.({ allowNetwork: false });
+		// Provider registration also starts an offline refresh. If it supersedes ours,
+		// getAvailable() may still be the old auth snapshot. Read availability directly.
+		return modelList(ctx, await ctx.modelRegistry.getAvailableOfType?.("chat"));
+	} catch {
+		return modelList(ctx);
+	}
 }
 
-function modelList(ctx?: ExtensionContext) {
+function modelList(ctx?: ExtensionContext, models?: ReturnType<ExtensionContext["modelRegistry"]["getAvailable"]>) {
 	try {
-		return (ctx?.modelRegistry.getAvailable() ?? []).map((m: any) => ({
+		return (models ?? ctx?.modelRegistry.getAvailable() ?? []).map((m: any) => ({
 			id: `${m.provider}/${m.id}`,
 			provider: m.provider,
 			name: m.name ?? m.id,
@@ -285,10 +290,7 @@ export default function perch(pi: ExtensionAPI): Promise<void> {
 				if (Array.isArray(cmd.tools)) registerTools(cmd.tools);
 				break;
 			case "refreshModels":
-				if (ctx) {
-					await refreshModelRegistry(ctx);
-					send({ type: "models_update", availableModels: modelList(ctx) });
-				}
+				if (ctx) send({ type: "models_update", availableModels: await refreshedModelList(ctx) });
 				break;
 			case "queryState":
 				send({
@@ -337,16 +339,13 @@ export default function perch(pi: ExtensionAPI): Promise<void> {
 
 	pi.on("session_start", async (_e, c) => {
 		ctx = c;
-		// Pi's /reload fires session_start while registerNativeProvider's offline refresh is still
-		// in flight, leaving async-auth providers missing and removed ones
-		// stale. Awaiting the offline refresh here never hits the network or starts provider runtimes.
-		if (role === "boss") await refreshModelRegistry(c);
+		const availableModels = role === "boss" ? await refreshedModelList(c) : modelList(c);
 		send({
 			type: "session_start", cwd: c.cwd, sessionFile: c.sessionManager.getSessionFile(), sessionName: pi.getSessionName?.(),
 			model: c.model ? `${c.model.provider}/${c.model.id}` : undefined, thinking: pi.getThinkingLevel?.(),
 			hasUi: c.hasUI, mode: (c as any).mode, contextUsage: ctxUsage(c),
 			entries: summarize(c.sessionManager.getEntries() as any[]), branch: summarize(c.sessionManager.getBranch() as any[]),
-			availableModels: modelList(c), columns: process.stdout.columns || 100,
+			availableModels, columns: process.stdout.columns || 100,
 		});
 	});
 	pi.on("session_shutdown", async (e) => {
