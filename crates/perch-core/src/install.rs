@@ -80,6 +80,12 @@ pub fn checks() -> (Vec<String>, Vec<String>) {
         }
     }
 
+    if crate::identity::find_bwrap().is_none() {
+        notes.push("bubblewrap (bwrap) is missing: default worker sandboxing ('none') requires bwrap. Install bubblewrap or set forceHostIdentity in ~/.perch/settings.json.".to_string());
+    } else if crate::identity::bwrap_usable().is_none() {
+        notes.push("bubblewrap (bwrap) cannot create unprivileged user namespaces on this host (common on Ubuntu 24.04+ with AppArmor userns restrictions). Sandboxed workers will fail until unprivileged userns are permitted for bwrap or forceHostIdentity is enabled.".to_string());
+    }
+
     let (ts_ok, _, _) = run_cmd("tailscale", &["version"]);
     if !ts_ok {
         notes.push("No Tailscale: the dashboard listens on 127.0.0.1 only. For your phone, and for HTTPS (needed for the microphone), see the README.".to_string());
@@ -297,7 +303,7 @@ pub fn install(paths: &Paths, argv: &[String], root: &Path, perch_bin: &Path) ->
     if !stt_dir.join("encoder_fp16.safetensors").exists() {
         let extra = opts.stt_model.as_deref().map(|s| format!(" {s}")).unwrap_or_default();
         notes.push(format!(
-            "Dictation (the chat's mic) model not found in {}: scripts/prepare-stt.sh{extra} (~1.3 GB).",
+            "Optional dictation (mic) weights not found in {}: see docs/STT.md, then run scripts/prepare-stt.sh{extra} to verify weights and warm the GPU cache.",
             stt_dir.display()
         ));
     }

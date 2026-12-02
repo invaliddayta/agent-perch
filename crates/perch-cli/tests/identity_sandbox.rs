@@ -5,7 +5,7 @@ mod common;
 
 use common::{TestEnv, err, out};
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::Path;
 use std::process::Command;
 
@@ -149,7 +149,7 @@ fn run_id_exec(
 
 #[test]
 fn identity_exec_enforces_sandbox_and_declarative_profiles() {
-    if perch_core::identity::find_bwrap().is_none() {
+    if perch_core::identity::bwrap_usable().is_none() {
         return;
     }
     let env = TestEnv::new("id-sandbox");
@@ -261,7 +261,7 @@ echo HOST_OK
 
 #[test]
 fn identity_exec_hides_ssh_on_nodes_when_configured() {
-    if perch_core::identity::find_bwrap().is_none() {
+    if perch_core::identity::bwrap_usable().is_none() {
         return;
     }
     let env = TestEnv::new("id-node-ssh");
@@ -336,7 +336,7 @@ fn identity_exec_hides_ssh_on_nodes_when_configured() {
 
 #[test]
 fn identity_exec_concurrent_spawns_do_not_truncate_launchers_and_refuse_zero_byte_pi() {
-    if perch_core::identity::find_bwrap().is_none() {
+    if perch_core::identity::bwrap_usable().is_none() {
         return;
     }
     let env = TestEnv::new("id-zero-guard");
@@ -417,7 +417,7 @@ fn identity_exec_concurrent_spawns_do_not_truncate_launchers_and_refuse_zero_byt
 
 #[test]
 fn identity_exec_resolves_symlinked_skills_outside_sandbox() {
-    if perch_core::identity::find_bwrap().is_none() {
+    if perch_core::identity::bwrap_usable().is_none() {
         return;
     }
     let env = TestEnv::new("id-symlink-skills");
@@ -491,7 +491,7 @@ echo SYMLINK_OPS_OK
 
 #[test]
 fn jobd_wrap_none_allows_review_add_without_exposing_perch_reviews() {
-    if perch_core::identity::find_bwrap().is_none() {
+    if perch_core::identity::bwrap_usable().is_none() {
         return;
     }
     let env = TestEnv::new("jobd-review-none");
@@ -569,7 +569,7 @@ echo JOBD_REVIEW_OK
 
 #[test]
 fn jobd_wrap_none_allows_self_schedule_only() {
-    if perch_core::identity::find_bwrap().is_none() {
+    if perch_core::identity::bwrap_usable().is_none() {
         return;
     }
     let env = TestEnv::new("jobd-sched-none");
@@ -649,4 +649,71 @@ echo JOBD_SCHEDULE_OK
     let entries = perch_core::schedule::list_entries(&host_paths, false);
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].id, boss_entry.id);
+}
+
+#[test]
+fn identity_exec_honors_workspace_roots_and_masks_tmux() {
+    if perch_core::identity::bwrap_usable().is_none() {
+        return;
+    }
+    let env = TestEnv::new("id-ws-tmux");
+    let (home, perch, pi, xdg) = setup_fake_home(&env.root);
+    fs::create_dir_all(home.join("projects/demo")).unwrap();
+    fs::create_dir_all(home.join("code/demo")).unwrap();
+    let uid = fs::metadata(&env.root).unwrap().uid();
+    let tmux_tmp = env.root.join("tmux-tmp");
+    let tmux_dir = tmux_tmp.join(format!("tmux-{uid}"));
+    fs::create_dir_all(&tmux_dir).unwrap();
+    fs::write(tmux_dir.join("default"), "fake-tmux-socket").unwrap();
+
+    // 1. Custom workspaceRoots without profiles.none: ~/code visible+writable, ~/projects hidden.
+    fs::write(perch.join("sandboxes.json"), r#"{"workspaceRoots":["code"]}"#).unwrap();
+    let mut cmd = Command::new(common::perch_bin());
+    let script = format!(
+        r#"
+test -z "${{TMUX:-}}"
+test -z "${{TMUX_PANE:-}}"
+test ! -e "{td}/default"
+! sh -c 'echo x > "{td}/probe"' 2>/dev/null
+test -d "$HOME/code/demo"
+echo ok > "$HOME/code/demo/written.txt"
+test ! -e "$HOME/projects/demo"
+echo WS_TMUX_OK
+"#,
+        td = tmux_dir.display()
+    );
+    cmd.env_clear()
+        .env("HOME", &home)
+        .env("PERCH_HOME", &perch)
+        .env("PI_CODING_AGENT_DIR", &pi)
+        .env("XDG_RUNTIME_DIR", &xdg)
+        .env("TMUX_TMPDIR", &tmux_tmp)
+        .env("TMUX", format!("{}/default,123,0", tmux_dir.display()))
+        .env("TMUX_PANE", "%1")
+        .env("PATH", std::env::var("PATH").unwrap_or_default())
+        .args(["identity-exec", "none", "--agent", "w1", "--", "/bin/sh", "-eu", "-c", &script]);
+    let o = cmd.output().unwrap();
+    assert!(o.status.success(), "workspaceRoots/tmux test failed: {}", err(&o));
+    assert_eq!(out(&o).trim(), "WS_TMUX_OK");
+
+    // 2. Copying examples/sandboxes.json preserves built-in none with projects visible+writable.
+    let example_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/sandboxes.json");
+    fs::copy(&example_path, perch.join("sandboxes.json")).unwrap();
+    let o2 = run_id_exec(
+        &home,
+        &perch,
+        &pi,
+        &xdg,
+        "none",
+        "w1",
+        r#"
+set -eu
+test -d "$HOME/projects/demo"
+echo ok > "$HOME/projects/demo/written.txt"
+test ! -e "$HOME/code/demo"
+echo EXAMPLE_OK
+"#,
+    );
+    assert!(o2.status.success(), "example sandboxes.json failed: {}", err(&o2));
+    assert_eq!(out(&o2).trim(), "EXAMPLE_OK");
 }

@@ -73,10 +73,14 @@ pub fn available_profiles(paths: &Paths) -> Vec<String> {
 
 /// Default profile for built-in `none` when not overridden in `sandboxes.json`.
 pub fn default_none_profile() -> SandboxProfile {
+    let mut rw_binds: Vec<String> = DEFAULT_CODE_ROOTS.iter().map(|s| (*s).to_string()).collect();
+    if !rw_binds.iter().any(|r| r == "tmp") {
+        rw_binds.push("tmp".into());
+    }
     SandboxProfile {
         description: "Default sandbox: code and build tools only".into(),
         ro_binds: Vec::new(),
-        rw_binds: vec!["projects".into(), "workflows".into(), "work".into(), "tmp".into()],
+        rw_binds,
         bins: None,
         skills: None,
         runtime_binds: Vec::new(),
@@ -86,6 +90,17 @@ pub fn default_none_profile() -> SandboxProfile {
         env: Default::default(),
         unset_env: Vec::new(),
     }
+}
+
+/// Default `none` profile respecting `workspaceRoots` from `~/.perch/sandboxes.json`.
+pub fn default_none_profile_for(paths: &Paths) -> SandboxProfile {
+    let mut profile = default_none_profile();
+    let mut rw_binds = workspace_roots(paths);
+    if !rw_binds.iter().any(|r| r == "tmp") {
+        rw_binds.push("tmp".into());
+    }
+    profile.rw_binds = rw_binds;
+    profile
 }
 
 /// Resolve a profile by identity name against `~/.perch/sandboxes.json`.
@@ -98,7 +113,7 @@ pub fn resolve_profile(paths: &Paths, id: &Identity) -> Result<SandboxProfile, S
         return Ok(p.clone());
     }
     if id.is_none() {
-        return Ok(default_none_profile());
+        return Ok(default_none_profile_for(paths));
     }
     Err(format!(
         "unknown sandbox profile `{}`; define it in {} (available: {})",
@@ -549,6 +564,27 @@ fn bwrap_args_mode(
         "--die-with-parent".into(),
     ];
 
+    // Mask the host tmux socket directory inside shared /tmp so sandboxed workers cannot
+    // connect to the tmux server running the unsandboxed boss and `host` workers.
+    let euid = unsafe { libc::geteuid() };
+    let tmux_sub = format!("tmux-{euid}");
+    let mut tmux_dirs = vec![PathBuf::from("/tmp").join(&tmux_sub)];
+    if let Some(td) = std::env::var_os("TMUX_TMPDIR").filter(|v| !v.is_empty()) {
+        let p = PathBuf::from(td).join(&tmux_sub);
+        if !tmux_dirs.contains(&p) {
+            tmux_dirs.push(p);
+        }
+    }
+    for dir in tmux_dirs {
+        if dir.is_dir() {
+            let s = dir.to_string_lossy().into_owned();
+            args.push("--tmpfs".into());
+            args.push(s.clone());
+            args.push("--remount-ro".into());
+            args.push(s);
+        }
+    }
+
     let nix_sock = Path::new("/nix/var/nix/daemon-socket");
     if nix_sock.exists() {
         push_bind(&mut args, "--bind", nix_sock, nix_sock);
@@ -750,6 +786,10 @@ fn bwrap_args_mode(
     }
 
     // Environment variables inside the sandbox.
+    args.push("--unsetenv".into());
+    args.push("TMUX".into());
+    args.push("--unsetenv".into());
+    args.push("TMUX_PANE".into());
     args.push("--setenv".into());
     args.push("PERCH_IDENTITY".into());
     args.push(id.as_str().into());
@@ -789,6 +829,19 @@ pub fn find_bwrap() -> Option<PathBuf> {
         }
     }
     None
+}
+
+/// Probe whether `bwrap` is installed AND permitted to create an unprivileged user namespace
+/// (e.g. returns `None` on Ubuntu 24.04+ runners where AppArmor restricts unprivileged userns).
+pub fn bwrap_usable() -> Option<PathBuf> {
+    let bwrap = find_bwrap()?;
+    let ok = Command::new(&bwrap)
+        .args(["--ro-bind", "/", "/", "--", "/bin/sh", "-c", "true"])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success());
+    ok.then_some(bwrap)
 }
 
 fn is_pi_cmd(cmd: &str) -> bool {
@@ -972,8 +1025,8 @@ mod tests {
 
     #[test]
     fn bwrap_sandbox_enforces_perch_pi_and_profile_isolation() {
-        let Some(bwrap) = find_bwrap() else {
-            eprintln!("skipping bwrap execution test: bwrap not installed");
+        let Some(bwrap) = bwrap_usable() else {
+            eprintln!("skipping bwrap execution test: bwrap unavailable or userns restricted");
             return;
         };
         let tmp = tempdir().unwrap();
@@ -1180,5 +1233,55 @@ echo PASS
         fs::write(&ok, b"#!/bin/sh\nexit 0\n").unwrap();
         fs::set_permissions(&ok, fs::Permissions::from_mode(0o755)).unwrap();
         assert_eq!(validate_launcher("good", Some(tmp.path().as_os_str())).unwrap(), ok);
+    }
+
+    #[test]
+    fn default_none_profile_honors_workspace_roots_in_legacy_mode() {
+        let tmp = tempdir().unwrap();
+        let perch = tmp.path().join(".perch");
+        let paths = Paths::new(&perch);
+        fs::create_dir_all(&perch).unwrap();
+
+        // Absent sandboxes.json -> default workspace roots + tmp.
+        let p_default = resolve_profile(&paths, &Identity::none()).unwrap();
+        assert_eq!(p_default.rw_binds, vec!["projects", "workflows", "work", "tmp"]);
+
+        // Custom workspaceRoots without profiles.none -> none mounts those roots + tmp.
+        fs::write(paths.sandboxes(), r#"{"workspaceRoots":["code","src"]}"#).unwrap();
+        let p_roots = resolve_profile(&paths, &Identity::none()).unwrap();
+        assert_eq!(p_roots.rw_binds, vec!["code", "src", "tmp"]);
+
+        // Custom other profile only -> built-in none still honors workspaceRoots.
+        fs::write(
+            paths.sandboxes(),
+            r#"{"workspaceRoots":["code"],"profiles":{"research":{"hideSsh":true}}}"#,
+        )
+        .unwrap();
+        let p_other = resolve_profile(&paths, &Identity::none()).unwrap();
+        assert_eq!(p_other.rw_binds, vec!["code", "tmp"]);
+
+        // Explicit profiles.none replaces built-in none as documented.
+        fs::write(
+            paths.sandboxes(),
+            r#"{"workspaceRoots":["code"],"profiles":{"none":{"rwBinds":["custom"]}}}"#,
+        )
+        .unwrap();
+        let p_override = resolve_profile(&paths, &Identity::none()).unwrap();
+        assert_eq!(p_override.rw_binds, vec!["custom"]);
+    }
+
+    #[test]
+    fn bwrap_args_unsets_tmux_env() {
+        let tmp = tempdir().unwrap();
+        let home = tmp.path().join("home");
+        let perch = home.join(".perch");
+        let pi_dir = home.join(".pi/agent");
+        let paths = Paths::new(&perch);
+        let profile = default_none_profile();
+        let cmd = vec!["true".into()];
+        let args = bwrap_args(&paths, &home, &pi_dir, None, &Identity::none(), &profile, Some("w1"), &cmd);
+        let has_pair = |a: &str, b: &str| args.windows(2).any(|w| w[0] == a && w[1] == b);
+        assert!(has_pair("--unsetenv", "TMUX"));
+        assert!(has_pair("--unsetenv", "TMUX_PANE"));
     }
 }
